@@ -1,0 +1,248 @@
+/*
+ * 手柄页只用系统字体、不依赖任何外链资源：
+ * 现场手机走 4G 扫码，首屏必须秒开。
+ */
+:root {
+  /* 由 main.ts 在分配到角色后改写 */
+  --me: #8a8aa8;
+  --me-ink: #14141f;
+
+  --bg: #0f0f1a;
+  --text: #f7f7ff;
+  --text-muted: #a8a8c8;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC",
+    "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  background: radial-gradient(
+    130% 70% at 50% 0%,
+    color-mix(in srgb, var(--me) 38%, var(--bg)) 0%,
+    var(--bg) 72%
+  );
+  transition: background 0.3s;
+}
+
+/* ---------- 身份区：让玩家一眼知道大屏上哪只是自己 ---------- */
+
+.who {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.who-cat {
+  width: min(42vw, 30dvh, 190px);
+  height: auto;
+  filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.28));
+}
+
+.cat-body {
+  fill: var(--me);
+  stroke: rgba(10, 10, 20, 0.55);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  transition: fill 0.3s;
+}
+
+.cat-ink {
+  fill: var(--me-ink);
+}
+
+.cat-mouth {
+  fill: none;
+  stroke: var(--me-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.who-name {
+  font-size: clamp(1.6rem, 8vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+.who-status {
+  margin-top: 6px;
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+/* ---------- 按键区 ---------- */
+
+.pad {
+  flex: 0 0 auto;
+  height: clamp(200px, 44dvh, 360px);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 12px;
+  padding-bottom: 10px; /* 给按键的立体底边留位置 */
+}
+
+.pad-btn {
+  --depth: 10px;
+  --edge: #12141c;
+  appearance: none;
+  border: none;
+  border-radius: 26px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: #fff;
+  touch-action: none;
+  box-shadow: 0 var(--depth) 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.05s, box-shadow 0.05s, filter 0.05s;
+}
+
+.pad-btn svg {
+  width: 78%;
+  max-width: 130px;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.pad-btn.dir {
+  background: linear-gradient(180deg, #4b5368 0%, #2c3142 100%);
+}
+
+.pad-btn.jump {
+  --edge: color-mix(in srgb, var(--me) 55%, #000);
+  background: var(--me);
+  color: var(--me-ink);
+  font-size: clamp(2.2rem, 12vw, 3.6rem);
+  font-weight: 900;
+}
+
+/* 按下态由 main.ts 根据「实际生效的输入」切换，而不是 :active */
+.pad-btn.active {
+  transform: translateY(calc(var(--depth) - 3px));
+  box-shadow: 0 3px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.18);
+  filter: brightness(1.25);
+}
+
+/* ---------- 横屏：身份区收成一行，按键占满 ---------- */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  body {
+    gap: 10px;
+  }
+
+  .who {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    text-align: left;
+  }
+
+  .who-cat {
+    width: 44px;
+    filter: none;
+  }
+
+  .who-text {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .who-name {
+    font-size: 1.3rem;
+  }
+
+  .who-status {
+    margin-top: 0;
+    font-size: 0.9rem;
+  }
+
+  .pad {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr 1fr 0.5fr 1.7fr;
+  }
+
+  .pad-btn.jump {
+    grid-column: 4;
+    font-size: clamp(2.2rem, 18dvh, 4rem);
+  }
+}
+
+/* ---------- 加入失败提示 ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(10, 10, 20, 0.92);
+}
+
+.overlay-text {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.overlay-btn {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 36px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #14141f;
+  background: #ffe66d;
+  box-shadow: 0 6px 0 #c9a227;
+}
+
+.overlay-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #c9a227;
+}

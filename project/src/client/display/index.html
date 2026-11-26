@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pico Park · 年会大屏</title>
+    <link rel="stylesheet" href="../styles/shared.css" />
+    <link rel="stylesheet" href="./display.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="logo">
+          <span class="logo-pico">PICO</span>
+          <span class="logo-park">PARK</span>
+          <span class="logo-sub">年会协作闯关</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-start" class="btn btn-primary">满员提前开始</button>
+          <button type="button" id="btn-skip" class="btn btn-ghost">跳过本关</button>
+          <button type="button" id="btn-reset" class="btn btn-ghost">重新开始</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section class="stage card">
+          <canvas id="game" width="1280" height="720" aria-label="游戏画面"></canvas>
+          <p id="status-line" class="status-line">连接中…</p>
+        </section>
+
+        <aside class="sidebar">
+          <div class="card lobby-card">
+            <h2>加入游戏</h2>
+            <p class="hint">手机扫码或打开链接，每人占用 1 个名额</p>
+            <div class="qr-wrap">
+              <img id="qr" alt="加入游戏二维码" width="220" height="220" />
+            </div>
+            <p class="join-url">
+              <a id="join-link" href="#" target="_blank" rel="noopener">手柄链接</a>
+            </p>
+            <p class="room-id">房间：<code id="room-id">—</code></p>
+          </div>
+
+          <div class="card players-card">
+            <!-- 大厅里是成员列表，开局后由 main.ts 换成个人得分排行榜 -->
+            <h2><span id="players-title">小队成员</span> <span id="player-count">0/5</span></h2>
+            <ul id="player-list" class="player-list"></ul>
+            <p id="lobby-tip" class="lobby-tip">凑齐 5 人自动倒计时开始</p>
+          </div>
+
+          <div class="card rules-card">
+            <!-- 标题和玩法由 main.ts 按当前关卡填写（文字来自 src/shared/levels.ts） -->
+            <h2 id="rules-title">本关玩法</h2>
+            <ul id="rules-list"></ul>
+            <p class="rules-common">
+              通用规则：角色互相挡路，可以跳到队友头上；头上有人时跳不起来。手柄只有左、右、跳三个键。
+            </p>
+            <p class="rules-common">
+              计分：机关生效时踩着它的人 +10；过关全员 +100；每关限时 5 分钟，过关时剩余时间每 3 秒全员再 +1。
+            </p>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

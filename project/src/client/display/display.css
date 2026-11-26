@@ -1,0 +1,260 @@
+.app {
+  display: block;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 20px 24px 32px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.logo-pico {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent-2);
+  letter-spacing: 0.04em;
+  text-shadow: 3px 3px 0 #e63946;
+}
+
+.logo-park {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  text-shadow: 3px 3px 0 #1d3557;
+}
+
+.logo-sub {
+  font-size: 1rem;
+  color: var(--text-muted);
+  font-family: "Noto Sans SC", sans-serif;
+  margin-left: 8px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn {
+  border: none;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent) 0%, #45b7aa 100%);
+  color: #0f1f1e;
+  box-shadow: 0 6px 0 #2a8f86;
+}
+
+.btn-ghost {
+  background: var(--bg-panel-2);
+  color: var(--text);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.main {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .main {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stage {
+  padding: 16px;
+  position: relative;
+}
+
+#game {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  background: #6fa8c7;
+}
+
+.status-line {
+  margin: 12px 4px 0;
+  font-size: 1.1rem;
+  color: var(--accent-2);
+  font-family: "Noto Sans SC", sans-serif;
+  min-height: 1.6em;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lobby-card,
+.players-card,
+.rules-card {
+  padding: 18px 20px;
+}
+
+.lobby-card h2,
+.players-card h2,
+.rules-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: 0 0 12px;
+  font-family: "Noto Sans SC", sans-serif;
+}
+
+.qr-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  background: #fff;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+
+.join-url {
+  margin: 0;
+  font-size: 0.85rem;
+  word-break: break-all;
+  font-family: "Noto Sans SC", sans-serif;
+}
+
+.room-id {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.room-id code {
+  color: var(--accent-2);
+  font-size: 1rem;
+}
+
+.player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+}
+
+.player-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-panel-2);
+  border-radius: 12px;
+  font-family: "Noto Sans SC", sans-serif;
+}
+
+.player-list li.empty {
+  justify-content: center;
+  color: var(--text-muted);
+  border: 2px dashed rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.player-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+
+/* 开局后成员列表变成排行榜：名次 · 颜色 · 名字 ……… 得分 */
+.player-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.player-rank.first {
+  background: #ffe66d;
+  color: #14141f;
+}
+
+.player-score {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lobby-tip {
+  margin: 14px 0 0;
+  font-size: 0.88rem;
+  color: var(--accent);
+  font-family: "Noto Sans SC", sans-serif;
+}
+
+.rules-card ul {
+  margin: 0;
+  padding-left: 1.1em;
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.rules-card strong {
+  color: var(--accent-2);
+}
+
+.rules-common {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}

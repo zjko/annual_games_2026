@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0f0f1a" />
+    <title>Pico Park · 手柄</title>
+    <link rel="stylesheet" href="./controller.css" />
+  </head>
+  <body>
+    <header class="who">
+      <svg class="who-cat" viewBox="0 0 80 80" aria-hidden="true">
+        <path class="cat-body" d="M16 30 L11 6 L33 22 Z" />
+        <path class="cat-body" d="M64 30 L69 6 L47 22 Z" />
+        <rect class="cat-body" x="10" y="20" width="60" height="54" rx="18" />
+        <circle class="cat-ink" cx="29" cy="45" r="5" />
+        <circle class="cat-ink" cx="51" cy="45" r="5" />
+        <path class="cat-mouth" d="M32 57 Q40 65 48 57" />
+      </svg>
+      <div class="who-text">
+        <div id="who-name" class="who-name">连接中…</div>
+        <div id="who-status" class="who-status">请稍候</div>
+      </div>
+    </header>
+
+    <main id="pad" class="pad">
+      <button type="button" class="pad-btn dir" data-action="left" aria-label="左移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 L7 12 L16 20 Z" /></svg>
+      </button>
+      <button type="button" class="pad-btn dir" data-action="right" aria-label="右移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 L17 12 L8 20 Z" /></svg>
+      </button>
+      <button type="button" class="pad-btn jump" data-action="jump" aria-label="跳跃">跳</button>
+    </main>
+
+    <div id="overlay" class="overlay" hidden>
+      <p id="overlay-text" class="overlay-text"></p>
+      <button type="button" id="btn-retry" class="overlay-btn">重新加入</button>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

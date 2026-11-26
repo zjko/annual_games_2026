@@ -1,0 +1,17 @@
+services:
+  pico-park:
+    build:
+      context: .
+      args:
+        # 在 .env 中设置 NODE_IMAGE 以使用国内镜像，见 README
+        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      ROOM_ID: "annual2026"
+      # 正式年会保持 5；本地试玩可改为 "2"
+      MIN_PLAYERS: "2"
+      # 部署到公网时设为对外访问地址，二维码才会正确
+      PUBLIC_URL: "http://localhost:3000"
+    restart: unless-stopped
