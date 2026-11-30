@@ -46,6 +46,7 @@ export class GameRoom {
   readonly roomId: string;
   /** 羊年主题队名，每次房间创建/换一批时随机抽两个、随机分到 A/B。 */
   private teamNames: [string, string];
+  private readonly botsEnabled: boolean;
   private readonly minTeamSize: number;
   private readonly maxTeamSize: number;
 
@@ -58,6 +59,7 @@ export class GameRoom {
 
   private match: TetrisMatch | null = null;
   private players: [PlayerState[], PlayerState[]] = [[], []];
+  private closedSeats: [Set<number>, Set<number>] = [new Set(), new Set()];
   private tokens = new Map<string, string>();
   private clients = new Set<ClientRef>();
 
@@ -67,6 +69,8 @@ export class GameRoom {
   constructor(roomId: string) {
     this.roomId = roomId;
     this.teamNames = pickTeamNames();
+    this.botsEnabled =
+      process.env.ENABLE_BOTS === "true" || process.env.ENABLE_BOTS === "1";
     this.minTeamSize = clamp(
       Number(process.env.MIN_TEAM_SIZE ?? DEFAULT_MIN_TEAM) || DEFAULT_MIN_TEAM,
       1,
@@ -122,7 +126,10 @@ export class GameRoom {
     if (this.players[team].length >= this.maxTeamSize) team = team === 0 ? 1 : 0;
     if (this.players[team].length >= this.maxTeamSize) return null;
 
-    const taken = new Set(this.players[team].map((p) => p.slot));
+    const taken = new Set([
+      ...this.players[team].map((p) => p.slot),
+      ...this.closedSeats[team],
+    ]);
     let slot = 0;
     while (taken.has(slot) && slot < this.maxTeamSize) slot++;
     if (slot >= this.maxTeamSize) return null;
@@ -233,6 +240,138 @@ export class GameRoom {
     player.ready = true;
     this.message = this.lobbyMessage();
     this.broadcast(true, true);
+  }
+
+  /** display 上手动加一个测试/演示机器人；自动 ready，进人少的一队。 */
+  addBot(): boolean {
+    if (!this.botsEnabled || this.phase !== "lobby") return false;
+    const [a, b] = this.players;
+    let team: TeamId;
+    if (a.length < b.length) team = 0;
+    else if (b.length < a.length) team = 1;
+    else team = Math.random() < 0.5 ? 0 : 1;
+    if (this.players[team].length >= this.maxTeamSize) team = team === 0 ? 1 : 0;
+    if (this.players[team].length >= this.maxTeamSize) return false;
+
+    const taken = new Set([
+      ...this.players[team].map((p) => p.slot),
+      ...this.closedSeats[team],
+    ]);
+    let slot = 0;
+    while (taken.has(slot) && slot < this.maxTeamSize) slot++;
+    if (slot >= this.maxTeamSize) return false;
+
+    const roster = ROSTER[slot % ROSTER.length];
+    const botCount = [...this.players[0], ...this.players[1]].filter(
+      (p) => p.isBot
+    ).length;
+    const player: PlayerState = {
+      id: randomUUID(),
+      name: `AI·${botCount + 1}`,
+      color: roster.color,
+      colorIndex: slot % ROSTER.length,
+      team,
+      slot,
+      score: 0,
+      lines: 0,
+      triggeredLines: 0,
+      cellsPlaced: 0,
+      assistLines: 0,
+      operations: 0,
+      ready: true,
+      isBot: true,
+      connected: true,
+      nextKey: "O",
+    };
+    this.players[team].push(player);
+    this.message = this.lobbyMessage();
+    this.broadcast(true, true);
+    return true;
+  }
+
+  /** 准备阶段的座位管理：调整玩家队伍/位置，颜色跟着 slot 走。 */
+  movePlayer(playerId: string, team: TeamId, slot: number): void {
+    if (this.phase !== "lobby") return;
+    if (team !== 0 && team !== 1) return;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= this.maxTeamSize) return;
+    if (this.closedSeats[team].has(slot)) return;
+    const fromTeam = this.teamIndex(playerId);
+    if (fromTeam === null) return;
+    const player = this.players[fromTeam].find((p) => p.id === playerId);
+    if (!player) return;
+    if (player.team === team && player.slot === slot) return;
+
+    const target = this.players[team].find((p) => p.slot === slot);
+    const oldTeam = player.team;
+    const oldSlot = player.slot;
+    this.players[fromTeam] = this.players[fromTeam].filter((p) => p.id !== playerId);
+
+    if (target && target.id !== playerId) {
+      this.players[team] = this.players[team].filter((p) => p.id !== target.id);
+      target.team = oldTeam;
+      target.slot = oldSlot;
+      this.assignColor(target);
+      target.ready = target.isBot === true;
+      this.players[oldTeam].push(target);
+    }
+
+    player.team = team;
+    player.slot = slot;
+    this.assignColor(player);
+    player.ready = player.isBot === true;
+    this.players[team].push(player);
+    this.message = this.lobbyMessage();
+    this.broadcast(true, true);
+  }
+
+  /** 准备阶段踢人：释放座位/token，通知手柄并断开连接。 */
+  kickPlayer(playerId: string): void {
+    if (this.phase !== "lobby") return;
+    const team = this.teamIndex(playerId);
+    if (team === null) return;
+    const player = this.players[team].find((p) => p.id === playerId);
+    if (!player) return;
+    this.players[team] = this.players[team].filter((p) => p.id !== playerId);
+    for (const [token, pid] of [...this.tokens]) {
+      if (pid === playerId) this.tokens.delete(token);
+    }
+    for (const client of [...this.clients]) {
+      if (client.role === "player" && client.playerId === playerId) {
+        try {
+          client.ws.send(
+            JSON.stringify({ type: "kicked", message: "你已被主持人移出房间" })
+          );
+        } catch {
+          /* ignore */
+        }
+        try {
+          client.ws.close();
+        } catch {
+          /* ignore */
+        }
+        this.clients.delete(client);
+      }
+    }
+    this.message = `${this.teamNames[team]} ${player.name} 已被移出`;
+    this.broadcast(true, true);
+  }
+
+  /** 准备阶段关闭/打开一个空座位。 */
+  setSeatClosed(team: TeamId, slot: number, closed: boolean): void {
+    if (this.phase !== "lobby") return;
+    if (team !== 0 && team !== 1) return;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= this.maxTeamSize) return;
+    if (this.players[team].some((p) => p.slot === slot)) return;
+    if (closed) this.closedSeats[team].add(slot);
+    else this.closedSeats[team].delete(slot);
+    this.message = this.lobbyMessage();
+    this.broadcast(true, true);
+  }
+
+  private assignColor(player: PlayerState): void {
+    const roster = ROSTER[player.slot % ROSTER.length];
+    player.color = roster.color;
+    player.colorIndex = player.slot % ROSTER.length;
   }
 
   /** 主持人点开始 / 再来一局。 */
@@ -373,7 +512,11 @@ export class GameRoom {
       for (const p of team) {
         p.score = 0;
         p.lines = 0;
-        p.ready = false;
+        p.triggeredLines = 0;
+        p.cellsPlaced = 0;
+        p.assistLines = 0;
+        p.operations = 0;
+        p.ready = p.isBot === true;
         p.nextKey = "O";
       }
     }
@@ -390,6 +533,7 @@ export class GameRoom {
     this.detail = "";
     this.teamNames = pickTeamNames();
     this.players = [[], []];
+    this.closedSeats = [new Set(), new Set()];
     this.tokens.clear();
     this.message = this.lobbyMessage();
     this.broadcast(true, true);
@@ -467,6 +611,10 @@ export class GameRoom {
     base.minTeamSize = this.minTeamSize;
     base.maxTeamSize = this.maxTeamSize;
     base.canStart = this.canStart();
+    base.botsEnabled = this.botsEnabled;
+    base.botCount = [...this.players[0], ...this.players[1]].filter(
+      (p) => p.isBot
+    ).length;
     return base;
   }
 
@@ -483,6 +631,7 @@ export class GameRoom {
       players: team
         .map((p) => ({ ...p }))
         .sort((a, b) => a.slot - b.slot),
+      closedSlots: [...this.closedSeats[id]],
       ...(full ? { board: empty!.slice(), active: [] } : {}),
     });
     return {

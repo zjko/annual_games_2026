@@ -11,6 +11,19 @@
   <body>
     <canvas id="game" width="1920" height="1080" aria-label="羊羊方块总动员比赛画面"></canvas>
 
+    <section id="login" class="overlay login-overlay">
+      <div class="card login-card">
+        <p class="eyebrow">主持人入口</p>
+        <h1>羊羊方块总动员</h1>
+        <p class="sub">请输入管理员密码后打开大屏</p>
+        <input id="login-password" class="secret-input" type="password" autocomplete="current-password" placeholder="管理员密码" />
+        <button id="login-btn" type="button" class="btn primary">进入大屏</button>
+        <p id="login-error" class="hint"></p>
+      </div>
+    </section>
+
+    <button id="btn-reset" type="button" class="reset-btn" hidden>退回准备</button>
+
     <section id="lobby" class="overlay">
       <div class="card lobby-card">
         <header class="lobby-head">
@@ -21,6 +34,7 @@
           </div>
           <div class="lobby-actions">
             <button id="btn-start" type="button" class="btn primary" disabled>开始比赛</button>
+            <button id="btn-add-bot" type="button" class="btn ghost" hidden>增加机器人</button>
             <button id="btn-clear" type="button" class="btn ghost">清空座位</button>
           </div>
         </header>
@@ -57,20 +71,58 @@
 
     <section id="result" class="overlay hidden">
       <div class="card result-card">
-        <p class="eyebrow">比赛结束</p>
         <h1 id="result-title">—</h1>
-        <p id="result-reason" class="sub"></p>
 
         <div id="result-teams" class="result-teams"></div>
-
-        <p id="result-hint" class="hint"></p>
 
         <div class="result-actions">
           <button id="btn-rematch" type="button" class="btn primary">再来一局</button>
           <button id="btn-new" type="button" class="btn ghost">换一批</button>
         </div>
+
+        <button id="result-eye" type="button" class="result-eye" title="查看终局画面" aria-label="查看终局画面">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
+          </svg>
+        </button>
       </div>
     </section>
+
+    <div id="ko" class="ko hidden" aria-hidden="true">
+      <div class="ko-text">KO</div>
+      <div class="ko-sub">比赛结束</div>
+    </div>
+
+    <div id="final-frame" class="final-frame hidden">
+      <p class="final-frame-hint">点击任意位置返回结算</p>
+    </div>
+
+    <div id="kick-modal" class="modal hidden">
+      <div class="modal-card">
+        <p class="eyebrow">移出玩家</p>
+        <h2 id="kick-name">—</h2>
+        <p class="sub">确认踢出后，该玩家需要重新扫码入座。</p>
+        <div class="modal-actions">
+          <button id="kick-cancel" type="button" class="btn ghost">取消</button>
+          <button id="kick-confirm" type="button" class="btn danger">踢出</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="reset-modal" class="modal hidden">
+      <div class="modal-card">
+        <p class="eyebrow">退回准备阶段</p>
+        <h2>结束当前比赛？</h2>
+        <p class="sub">会清空本局分数，所有玩家需要重新准备。</p>
+        <input id="reset-password" class="secret-input" type="password" autocomplete="current-password" placeholder="管理员密码" />
+        <p id="reset-error" class="hint"></p>
+        <div class="modal-actions">
+          <button id="reset-cancel" type="button" class="btn ghost">取消</button>
+          <button id="reset-confirm" type="button" class="btn danger">结束并退回</button>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="./main.ts"></script>
   </body>

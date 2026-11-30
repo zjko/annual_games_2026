@@ -10,6 +10,9 @@ services:
     environment:
       PORT: "3001"
       ROOM_ID: "tetris2026"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-yyy}"
+      ENABLE_BOTS: "${ENABLE_BOTS:-false}"
+      BOT_STRATEGY: "${BOT_STRATEGY:-structural}"
       # 正式现场保持 5；本地一人试玩：
       #   PowerShell: $env:MIN_TEAM_SIZE="1"; docker compose up -d
       #   bash:       MIN_TEAM_SIZE=1 docker compose up -d

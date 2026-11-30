@@ -108,6 +108,24 @@ socket.onMessage((msg) => {
     }
     return;
   }
+  if (msg.type === "kicked") {
+    myId = null;
+    token = "";
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
+    releaseAll();
+    setup.hidden = true;
+    overlayText.textContent = msg.message;
+    overlay.hidden = false;
+    btnRetry.hidden = true;
+    whoStatus.textContent = "你已被移出房间";
+    document.title = "已移出 · 羊羊方块总动员";
+    socket.dispose();
+    return;
+  }
   if (msg.type === "snapshot") {
     lastSnap = msg.snapshot;
     renderIdentity(msg.snapshot);
@@ -167,12 +185,12 @@ function renderIdentity(snap: GameSnapshot): void {
   const showSetup = snap.phase === "lobby" && !me.ready;
   setup.hidden = !showSetup;
   if (showSetup) {
+    setupTeamPill.textContent = team.name;
+    setupTeamPill.style.background = team.color;
+    setupDot.style.background = me.color;
+    setupCurrentName.textContent = me.name;
     if (setupPlayerId !== me.id) {
       setupPlayerId = me.id;
-      setupTeamPill.textContent = team.name;
-      setupTeamPill.style.background = team.color;
-      setupDot.style.background = me.color;
-      setupCurrentName.textContent = me.name;
       setupName.value = me.name;
       setupReady.disabled = false;
       setupReady.textContent = "准 备";
@@ -307,8 +325,18 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
-// 电脑上调试：方向键 / WASD + 空格旋转
+// 电脑上调试：只有比赛进行中才截获方向键 / WASD + 空格；
+// 准备页的昵称输入、结算页等不拦截，避免 W/A/D 打不进输入框。
+function canCaptureKeys(target: EventTarget | null): boolean {
+  if (lastSnap?.phase !== "playing") return false;
+  if (target instanceof HTMLInputElement) return false;
+  if (target instanceof HTMLTextAreaElement) return false;
+  if (target instanceof HTMLElement && target.isContentEditable) return false;
+  return true;
+}
+
 document.addEventListener("keydown", (e) => {
+  if (!canCaptureKeys(e.target)) return;
   if (e.code === "ArrowLeft" || e.code === "KeyA") {
     e.preventDefault();
     if (!e.repeat) {

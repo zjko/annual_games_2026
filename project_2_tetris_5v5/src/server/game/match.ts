@@ -33,6 +33,14 @@ import {
   lockCells,
   type Grid,
 } from "./board.js";
+import {
+  BotAi,
+  DEFAULT_BOT_STRATEGY,
+  getStrategy,
+  type BotStrategyId,
+  type BotWeights,
+} from "./ai/index.js";
+import type { Piece, PendingSpawn, TeamBoard } from "./types.js";
 
 const LOCK_DELAY_MS = 300;
 const MAX_LOCK_RESETS = 15;
@@ -59,31 +67,6 @@ export function applyLineClearScore(
   return base * players.length + bonus;
 }
 
-type Piece = {
-  playerId: string;
-  key: PieceKey;
-  rotation: number;
-  x: number;
-  y: number;
-  fallMs: number;
-  lockMs: number;
-  lockResets: number;
-};
-
-type PendingSpawn = { since: number };
-
-type TeamBoard = {
-  id: TeamId;
-  name: string;
-  color: string;
-  size: number;
-  players: PlayerState[];
-  grid: Grid;
-  pieces: Map<string, Piece>;
-  pending: Map<string, PendingSpawn>;
-  score: number;
-};
-
 type InputState = { dir: Dir; repeatMs: number };
 
 export type MatchOptions = {
@@ -92,6 +75,10 @@ export type MatchOptions = {
   rng?: () => number;
   /** 房间随机抽到的两队羊年队名；不传则用默认 A队/B队。 */
   teamNames?: [string, string];
+  /** 测试/演示：覆盖 AI 评分权重，用于自动化调参。 */
+  botWeights?: Partial<BotWeights>;
+  /** 测试/演示：覆盖机器人策略；默认读 BOT_STRATEGY / structural。 */
+  botStrategy?: BotStrategyId;
 };
 
 /**
@@ -111,6 +98,7 @@ export class TetrisMatch {
   private readonly bags = new Map<string, PieceKey[]>();
   private readonly inputs = new Map<string, InputState>();
   private readonly pendingRotations = new Set<string>();
+  private readonly botAi: BotAi;
   private readonly rng: () => number;
 
   private playing = false;
@@ -126,6 +114,24 @@ export class TetrisMatch {
     this.height = options.height ?? BOARD_HEIGHT;
     this.width = boardWidthFor(this.teamSize);
     this.rng = options.rng ?? Math.random;
+    const strategyId =
+      options.botStrategy ??
+      process.env.BOT_STRATEGY ??
+      DEFAULT_BOT_STRATEGY;
+    this.botAi = new BotAi(
+      {
+        width: this.width,
+        height: this.height,
+        otherOccupied: (team, exclude) =>
+          this.otherOccupied(team, exclude),
+        tryRotate: (team, piece) => this.tryRotate(team, piece),
+        tryMove: (team, piece, dx, dy) =>
+          this.tryMove(team, piece, dx, dy),
+        resetLock: (piece) => this.resetLock(piece),
+      },
+      getStrategy(strategyId),
+      options.botWeights
+    );
     const teamNames = options.teamNames ?? [TEAMS[0].name, TEAMS[1].name];
 
     this.teams = [
@@ -168,6 +174,7 @@ export class TetrisMatch {
     this.tickCount = 0;
     this.elapsedMs = 0;
     this.timeLeftMs = MATCH_TIME_MS;
+    this.botAi.reset();
     this.result = null;
     this.lastClear = null;
 
@@ -253,6 +260,14 @@ export class TetrisMatch {
         }
         this.trySpawnPending(team, playerId);
         if (this.result) return;
+      }
+
+      this.botAi.tick(team, this.elapsedMs);
+      for (const player of team.players) {
+        if (player.isBot && player.connected) {
+          this.botAi.execute(team, player, this.elapsedMs);
+          if (this.result) return;
+        }
       }
 
       const pieces = [...team.pieces.values()].sort(
@@ -387,15 +402,19 @@ export class TetrisMatch {
   }
 
   private tryMove(team: TeamBoard, piece: Piece, dx: number, dy: number): boolean {
-    const cells = pieceCells(piece.key, piece.rotation, piece.x + dx, piece.y + dy);
+    const cells = pieceCells(
+      piece.key,
+      piece.rotation,
+      piece.x + dx,
+      piece.y + dy
+    );
+    if (collidesGrid(team.grid, this.width, this.height, cells)) return false;
     const occupied = this.otherOccupied(team, piece.playerId);
-    if (collidesOccupied(team.grid, this.width, this.height, cells, occupied)) return false;
+    if (collidesOccupied(team.grid, this.width, this.height, cells, occupied)) {
+      return false;
+    }
     piece.x += dx;
     piece.y += dy;
-    if (dx !== 0) {
-      const player = this.playerById.get(piece.playerId);
-      if (player) player.operations += 1;
-    }
     return true;
   }
 

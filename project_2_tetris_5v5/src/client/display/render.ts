@@ -1,4 +1,4 @@
-import { LANE_WIDTH, laneStart, ROSTER, type GameSnapshot, type TeamState } from "../../shared/types.js";
+import { LANE_GAP, LANE_WIDTH, laneStart, ROSTER, type GameSnapshot, type TeamState } from "../../shared/types.js";
 import { SHAPES } from "../../shared/tetromino.js";
 
 const CANVAS_W = 1920;
@@ -284,17 +284,19 @@ function drawBoardFrame(
     ctx.fillStyle = hexToRgba(color, 0.055);
     ctx.fillRect(lx, by, LANE_WIDTH * cell, boardH);
   }
-  for (let col = LANE_WIDTH; col < snap.boardWidth; col += LANE_WIDTH + 1) {
-    const gx = bx + col * cell;
-    ctx.fillStyle = COLORS.gap;
-    ctx.fillRect(gx, by, cell, boardH);
-    ctx.strokeStyle = "rgba(255,255,255,0.055)";
-    ctx.setLineDash([cell * 0.2, cell * 0.35]);
-    ctx.beginPath();
-    ctx.moveTo(gx + cell / 2, by);
-    ctx.lineTo(gx + cell / 2, by + boardH);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  if (LANE_GAP > 0) {
+    for (let col = LANE_WIDTH; col < snap.boardWidth; col += LANE_WIDTH + LANE_GAP) {
+      const gx = bx + col * cell;
+      ctx.fillStyle = COLORS.gap;
+      ctx.fillRect(gx, by, LANE_GAP * cell, boardH);
+      ctx.strokeStyle = "rgba(255,255,255,0.055)";
+      ctx.setLineDash([cell * 0.2, cell * 0.35]);
+      ctx.beginPath();
+      ctx.moveTo(gx + (LANE_GAP * cell) / 2, by);
+      ctx.lineTo(gx + (LANE_GAP * cell) / 2, by + boardH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   }
 
   // 网格
@@ -470,6 +472,12 @@ function drawPlayerStrip(
     ctx.fillStyle = player.connected ? COLORS.text : "rgba(244,246,255,0.4)";
     ctx.font = `700 ${chipH >= 80 ? 16 : 13}px ${FONT}`;
     ctx.fillText(player.name, cx + 30, cy + (chipH >= 80 ? 28 : 18));
+    if (player.isBot) {
+      const nameWidth = ctx.measureText(player.name).width;
+      ctx.fillStyle = "rgba(167,139,250,0.95)";
+      ctx.font = `700 ${chipH >= 80 ? 11 : 9}px ${FONT}`;
+      ctx.fillText("AI", cx + 34 + nameWidth, cy + (chipH >= 80 ? 28 : 18));
+    }
 
     ctx.fillStyle = COLORS.muted;
     ctx.font = `500 ${chipH >= 80 ? 13 : 11}px ${FONT}`;

@@ -2,7 +2,8 @@ import type { PieceKey } from "./types.js";
 import { LANE_WIDTH, laneStart } from "./types.js";
 
 /**
- * 简易俄罗斯方块：6 种方块，全部能放进 3×3（去掉 4 格长的 I）。
+ * 标准 7 种方块：O / T / S / Z / J / L / I。
+ * 前 6 种能放进 3×3；I 是 4×1 / 1×4 的标准长条。
  * 每种方块保存 4 个旋转态；S/Z/O 会有重复态，但按「按一次转一格」使用没问题。
  */
 
@@ -43,6 +44,12 @@ const BASE: Record<PieceKey, number[][]> = {
     [1, 1, 1],
     [0, 0, 0],
   ],
+  I: [
+    [0, 0, 0, 0],
+    [1, 1, 1, 1],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ],
 };
 
 function rotateMatrix(m: number[][]): number[][] {
@@ -69,7 +76,7 @@ function normalize(m: number[][]): ShapeState {
   return { cells: normalized, w, h };
 }
 
-export const PIECE_KEYS: readonly PieceKey[] = ["O", "T", "S", "Z", "J", "L"];
+export const PIECE_KEYS: readonly PieceKey[] = ["O", "T", "S", "Z", "J", "L", "I"];
 
 export const SHAPES: Record<PieceKey, readonly ShapeState[]> = (() => {
   const out = {} as Record<PieceKey, readonly ShapeState[]>;
@@ -95,7 +102,7 @@ export function pieceCells(
   return state.cells.map((c) => ({ x: x + c.x, y: y + c.y }));
 }
 
-/** 出生时在车道里居中；3 格宽的方块正好占满 3 格车道。 */
+/** 出生时在 4 格车道里居中；I 横向正好占满 4 格车道。 */
 export function spawnX(key: PieceKey, slot: number): number {
   const state = SHAPES[key][0];
   return laneStart(slot) + Math.max(0, Math.floor((LANE_WIDTH - state.w) / 2));

@@ -19,6 +19,7 @@ import { assignTitles } from "../src/shared/titles.js";
 import { TEAM_NAME_POOL } from "../src/shared/team-names.js";
 import {
   boardWidthFor,
+  LANE_GAP,
   LANE_WIDTH,
   ROSTER,
   type PieceKey,
@@ -74,36 +75,38 @@ function makeTeam(size: number, team: TeamId): PlayerState[] {
 }
 
 console.log("【方块】");
-check("6 种简易方块，去掉 I", PIECE_KEYS.length === 6 && !(PIECE_KEYS as string[]).includes("I"));
+check("7 种标准方块（含 I）", PIECE_KEYS.length === 7 && (PIECE_KEYS as string[]).includes("I"));
 let shapeOk = true;
 for (const key of PIECE_KEYS) {
   for (const state of SHAPES[key]) {
-    if (state.cells.length !== 4 || state.w > 3 || state.h > 3) shapeOk = false;
+    if (state.cells.length !== 4) shapeOk = false;
+    if (key !== "I" && (state.w > 3 || state.h > 3)) shapeOk = false;
+    if (key === "I" && state.w > 4 && state.h > 4) shapeOk = false;
   }
 }
-check("每个旋转态 4 格且不超过 3×3", shapeOk);
+check("每个旋转态 4 格；I 允许 4×1 / 1×4", shapeOk);
 let bagOk = true;
 for (let i = 0; i < 120; i++) {
   const bag = shuffleBag(mulberry32(i + 1));
-  if (bag.length !== 6 || new Set(bag).size !== 6) bagOk = false;
+  if (bag.length !== 7 || new Set(bag).size !== 7) bagOk = false;
 }
-check("6-bag 每轮 6 种各一个", bagOk);
+check("7-bag 每轮 7 种各一个", bagOk);
 
 console.log("\n【棋盘】");
 check(
-  "宽度 = N×3 + (N−1)",
-  [5, 6, 7, 8, 9, 10].map(boardWidthFor).join(",") === "19,23,27,31,35,39",
-  `5v5=19，10v10=39`
+  "宽度 = N×4",
+  [5, 6, 7, 8, 9, 10].map(boardWidthFor).join(",") === "20,24,28,32,36,40",
+  `5v5=20，10v10=40`
 );
 check(
-  "少于 3 人按 3 人宽度（11 列）",
-  boardWidthFor(1) === 11 && boardWidthFor(2) === 11 && boardWidthFor(3) === 11
+  "少于 3 人按 3 人宽度（12 列）",
+  boardWidthFor(1) === 12 && boardWidthFor(2) === 12 && boardWidthFor(3) === 12
 );
-const W = 19;
+const W = 20;
 const H = 20;
 let g = createGrid(W, H);
 for (let x = 0; x < W; x++) g[idx(W, x, 19)] = 1;
-check("任意一整行（含隔离带）填满才消", fullRows(g, W, H).join(",") === "19");
+check("任意一整行填满才消", fullRows(g, W, H).join(",") === "19");
 g[idx(W, 0, 18)] = 2;
 g = clearRows(g, W, H, [19]);
 check("消行后上方整体下落", g[idx(W, 0, 19)] === 2 && g[idx(W, 0, 18)] === 0);
@@ -157,7 +160,9 @@ check(
 
 console.log("\n【准备与昵称】");
 const prevMin = process.env.MIN_TEAM_SIZE;
+const prevBots = process.env.ENABLE_BOTS;
 process.env.MIN_TEAM_SIZE = "1";
+process.env.ENABLE_BOTS = "true";
 const readyRoom = new GameRoom("verify-ready");
 const readyP1 = readyRoom.joinPlayer()!;
 const readyP2 = readyRoom.joinPlayer()!;
@@ -181,8 +186,107 @@ check(
     readyTeamNames.every((name) => (TEAM_NAME_POOL as readonly string[]).includes(name)),
   readyTeamNames.join(" vs ")
 );
+
+const moveSnap = readyRoom.snapshot();
+const p1Before = moveSnap.teams.flatMap((t) => t.players).find((p) => p.id === readyP1.playerId)!;
+const p2Before = moveSnap.teams.flatMap((t) => t.players).find((p) => p.id === readyP2.playerId)!;
+readyRoom.movePlayer(readyP1.playerId, p2Before.team, p2Before.slot);
+const movedSnap = readyRoom.snapshot();
+const p1After = movedSnap.teams.flatMap((t) => t.players).find((p) => p.id === readyP1.playerId)!;
+const p2After = movedSnap.teams.flatMap((t) => t.players).find((p) => p.id === readyP2.playerId)!;
+check(
+  "拖拽换位后颜色随位置变化、准备重置",
+  p1After.team === p2Before.team &&
+    p1After.slot === p2Before.slot &&
+    p1After.color === ROSTER[p2Before.slot % ROSTER.length].color &&
+    !p1After.ready &&
+    p2After.team === p1Before.team &&
+    p2After.slot === p1Before.slot &&
+    !p2After.ready
+);
+readyRoom.setSeatClosed(0, 9, true);
+const closedSnap = readyRoom.snapshot();
+readyRoom.setSeatClosed(0, 9, false);
+const reopenedSnap = readyRoom.snapshot();
+check(
+  "空座位可关闭/打开",
+  (closedSnap.teams[0].closedSlots ?? []).includes(9) &&
+    !(reopenedSnap.teams[0].closedSlots ?? []).includes(9)
+);
+readyRoom.kickPlayer(readyP1.playerId);
+const kickedSnap = readyRoom.snapshot();
+check(
+  "准备阶段踢人释放座位",
+  kickedSnap.teams.flatMap((t) => t.players).every((p) => p.id !== readyP1.playerId) &&
+    kickedSnap.teams.flatMap((t) => t.players).length === 1
+);
+readyRoom.reset();
+const resetSnap = readyRoom.snapshot();
+check(
+  "退回准备后所有玩家重新准备",
+  resetSnap.phase === "lobby" &&
+    resetSnap.teams.flatMap((t) => t.players).every((p) => !p.ready && p.score === 0)
+);
+
+readyRoom.addBot();
+const botSnap = readyRoom.snapshot();
+const botPlayer = botSnap.teams.flatMap((t) => t.players).find((p) => p.isBot);
+check(
+  "加机器人：自动 ready、颜色按位置、进人少一队",
+  botSnap.botsEnabled === true &&
+    botSnap.botCount === 1 &&
+    !!botPlayer &&
+    botPlayer.ready &&
+    botPlayer.color === ROSTER[botPlayer.slot % ROSTER.length].color
+);
+readyRoom.reset();
+const botResetSnap = readyRoom.snapshot();
+const botAfterReset = botResetSnap.teams
+  .flatMap((t) => t.players)
+  .find((p) => p.id === botPlayer?.id);
+const humanAfterReset = botResetSnap.teams
+  .flatMap((t) => t.players)
+  .find((p) => p.id === readyP2.playerId);
+check(
+  "退回准备后机器人保持 ready，真人重新准备",
+  botAfterReset?.ready === true && humanAfterReset?.ready === false
+);
+readyRoom.kickPlayer(botPlayer!.id);
+check(
+  "机器人可被踢出",
+  readyRoom.snapshot().teams.flatMap((t) => t.players).every((p) => p.id !== botPlayer?.id)
+);
+if (prevBots === undefined) delete process.env.ENABLE_BOTS;
+else process.env.ENABLE_BOTS = prevBots;
 if (prevMin === undefined) delete process.env.MIN_TEAM_SIZE;
 else process.env.MIN_TEAM_SIZE = prevMin;
+
+const botTeam = makeTeam(1, 0);
+botTeam[0].isBot = true;
+const botMatch = new TetrisMatch(botTeam, makeTeam(1, 1), { rng: mulberry32(9) });
+botMatch.begin();
+for (let i = 0; i < 1500; i++) botMatch.tick(16.667);
+const botMatchSnap = botMatch.snapshot();
+const botPlaying = botMatchSnap.teams[0].players[0];
+check(
+  "机器人会自动移动/落块",
+  botPlaying.cellsPlaced > 0,
+  `cells=${botPlaying.cellsPlaced} ops=${botPlaying.operations}`
+);
+
+const fiveBots = makeTeam(5, 0);
+fiveBots.forEach((p) => {
+  p.isBot = true;
+});
+const fiveMatch = new TetrisMatch(fiveBots, makeTeam(5, 1), { rng: mulberry32(11) });
+fiveMatch.begin();
+for (let i = 0; i < 18000; i++) fiveMatch.tick(16.667);
+const fiveSnap = fiveMatch.snapshot();
+check(
+  "5v5 统一 AI 会自动落块",
+  fiveSnap.teams[0].players.some((p) => p.cellsPlaced > 0),
+  `team=${fiveSnap.teams[0].score} lines=${fiveSnap.teams[0].players[0].lines}`
+);
 
 console.log("\n【碰撞】");
 g = createGrid(W, H);
@@ -199,9 +303,9 @@ check(
     !collidesOccupied(g, W, H, [{ x: 3, y: 3 }], occupied)
 );
 check(
-  "车道宽度 3、隔离带 1",
-  LANE_WIDTH === 3 && boardWidthFor(5) - 5 * LANE_WIDTH === 4,
-  "5 人 4 条隔离带"
+  "车道宽度 4、无独立隔离带",
+  LANE_WIDTH === 4 && LANE_GAP === 0 && boardWidthFor(5) === 5 * LANE_WIDTH,
+  "5 人 4 格车道"
 );
 
 console.log("\n【一局流程】");
@@ -247,10 +351,10 @@ console.log("\n【5v5 / 10v10】");
 const m5 = new TetrisMatch(makeTeam(5, 0), makeTeam(5, 1), { rng: mulberry32(6) });
 m5.begin();
 check(
-  "5v5：两队各 5 块同时在场，棋盘 19 宽",
+  "5v5：两队各 5 块同时在场，棋盘 20 宽",
   (m5 as any).teams[0].pieces.size === 5 &&
     (m5 as any).teams[1].pieces.size === 5 &&
-    m5.snapshot().boardWidth === 19
+    m5.snapshot().boardWidth === 20
 );
 check(
   "两队颜色名单相同（A队小红 / B队小红）",
@@ -264,7 +368,7 @@ const beforeX = piece1.x;
 m5.setDir(p1.id, -1);
 const afterX = piece1.x;
 m5.setDir(p1.id, 0);
-check("左移可以让方块进入隔离带方向", afterX === beforeX - 1, `${beforeX} → ${afterX}`);
+check("左移可以让方块进入相邻车道方向", afterX === beforeX - 1, `${beforeX} → ${afterX}`);
 
 const p2 = m5.snapshot().teams[0].players[2];
 const piece2 = (m5 as any).teams[0].pieces.get(p2.id);
@@ -279,10 +383,10 @@ check("5v5 跑 2 秒无异常", !m5.matchResult || m5.matchResult.reason === "to
 const m10 = new TetrisMatch(makeTeam(10, 0), makeTeam(10, 1), { rng: mulberry32(7) });
 m10.begin();
 check(
-  "10v10：两队各 10 块同时在场，棋盘 39 宽",
+  "10v10：两队各 10 块同时在场，棋盘 40 宽",
   (m10 as any).teams[0].pieces.size === 10 &&
     (m10 as any).teams[1].pieces.size === 10 &&
-    m10.snapshot().boardWidth === 39
+    m10.snapshot().boardWidth === 40
 );
 for (let i = 0; i < 120; i++) m10.tick(16.667);
 check("10v10 跑 2 秒无异常", !m10.matchResult || m10.matchResult.reason === "topout");
@@ -293,7 +397,7 @@ const light = m5.lightSnapshot();
 check(
   "大屏快照带棋盘和下落方块",
   Array.isArray(full.teams[0].board) &&
-    full.teams[0].board!.length === 19 * 20 &&
+    full.teams[0].board!.length === 20 * 20 &&
     (full.teams[0].active?.length ?? 0) > 0
 );
 check(

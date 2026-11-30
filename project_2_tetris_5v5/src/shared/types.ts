@@ -15,7 +15,7 @@ export type TeamId = 0 | 1;
 export type GamePhase = "lobby" | "countdown" | "playing" | "result";
 
 /** 简易方块：全部能放进 3×3，去掉 4 格长的 I。 */
-export type PieceKey = "O" | "T" | "S" | "Z" | "J" | "L";
+export type PieceKey = "O" | "T" | "S" | "Z" | "J" | "L" | "I";
 
 export type Dir = -1 | 0 | 1;
 
@@ -40,6 +40,8 @@ export type PlayerState = {
   operations: number;
   /** 是否已在房间/手柄页点了准备；所有人准备后主持人才可以开始。 */
   ready: boolean;
+  /** 测试/演示用机器人：没有手柄、自动准备、服务端 AI 操作。 */
+  isBot?: boolean;
   connected: boolean;
   /** 下一块，显示在大屏玩家条和手柄状态里。 */
   nextKey: PieceKey;
@@ -65,6 +67,8 @@ export type TeamState = {
   board?: number[];
   /** 仅大屏快照带正在下落的方块。 */
   active?: ActivePieceState[];
+  /** 准备阶段被管理员关闭的空座位（不能再进人）。 */
+  closedSlots?: number[];
 };
 
 export type LastClear = {
@@ -119,15 +123,23 @@ export type GameSnapshot = {
   elapsedMs: number;
   /** 大厅/结算页用：两队人数相同且都在 min/max 内、且没人掉线时，主持人可以开始。 */
   canStart: boolean;
+  /** 机器人总开关（ENABLE_BOTS），大屏据此显示「增加机器人」。 */
+  botsEnabled?: boolean;
+  /** 当前房间里的机器人数，大屏按钮显示用。 */
+  botCount?: number;
 };
 
 export type WsClientMessage =
-  | { type: "join"; role: "display" | "player"; token?: string }
+  | { type: "join"; role: "display" | "player"; token?: string; adminToken?: string }
   | { type: "ready"; name?: string }
   | { type: "input"; dir: Dir }
   | { type: "rotate" }
   | { type: "start" }
-  | { type: "reset" }
+  | { type: "reset"; password?: string }
+  | { type: "kick"; playerId: string }
+  | { type: "move"; playerId: string; team: TeamId; slot: number }
+  | { type: "close-seat"; team: TeamId; slot: number; closed: boolean }
+  | { type: "add-bot" }
   | { type: "clear-seats" }
   | { type: "ping" };
 
@@ -135,6 +147,7 @@ export type WsServerMessage =
   | { type: "welcome"; playerId?: string; token?: string; joinUrl: string }
   | { type: "snapshot"; snapshot: GameSnapshot }
   | { type: "error"; message: string }
+  | { type: "kicked"; message: string }
   | { type: "pong" };
 
 /**
@@ -162,12 +175,12 @@ export const TEAMS = [
   { id: 1 as const, name: "B队", color: "#8D96B2" },
 ] as const;
 
-/** 每名玩家车道宽度。 */
-export const LANE_WIDTH = 3;
+/** 每名玩家车道宽度；隔离格并入车道，每条车道 4 格。 */
+export const LANE_WIDTH = 4;
 /** 棋盘可见行数。 */
 export const BOARD_HEIGHT = 20;
-/** 两队之间空 1 格。 */
-export const LANE_GAP = 1;
+/** 独立隔离带宽度；已并入车道，保留常量给渲染用。 */
+export const LANE_GAP = 0;
 export const MIN_TEAM_SIZE = 5;
 export const MAX_TEAM_SIZE = 10;
 export const TICK_RATE = 60;

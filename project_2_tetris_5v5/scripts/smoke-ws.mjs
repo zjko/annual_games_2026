@@ -7,13 +7,26 @@
 import WebSocket from "ws";
 
 const URL = process.env.SMOKE_URL ?? "ws://127.0.0.1:3001/ws";
+const HTTP_URL = process.env.SMOKE_HTTP ?? "http://127.0.0.1:3001";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "yyy";
 const TEAM_SIZE = Number(process.env.TEAM_SIZE ?? 5);
 const PLAYERS = TEAM_SIZE * 2;
-const BOARD_WIDTH = TEAM_SIZE * 3 + (TEAM_SIZE - 1);
+const BOARD_WIDTH = TEAM_SIZE * 4;
 const players = [];
 let display;
 let started = false;
 let seenPlaying = false;
+
+const login = await fetch(`${HTTP_URL}/api/admin/login`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ password: ADMIN_PASSWORD }),
+}).then((res) => res.json());
+if (!login.token) {
+  console.error(`✗ 管理员登录失败：${login.error ?? "未知错误"}`);
+  process.exit(1);
+}
+const adminToken = login.token;
 
 const timeout = setTimeout(() => {
   console.error(`✗ 超时：没有在 15 秒内走完 ${TEAM_SIZE}v${TEAM_SIZE} 的 加入→开始→playing`);
@@ -42,7 +55,7 @@ function finish() {
 }
 
 display = await connect();
-send(display, { type: "join", role: "display" });
+send(display, { type: "join", role: "display", adminToken });
 display.on("message", (raw) => {
   const msg = JSON.parse(raw.toString());
   if (msg.type !== "snapshot") return;
