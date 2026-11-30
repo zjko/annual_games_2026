@@ -18,6 +18,7 @@ import {
   type TeamId,
   type TeamState,
 } from "../../shared/types.js";
+import { pickTeamNames } from "../../shared/team-names.js";
 import { createGrid } from "./board.js";
 import { TetrisMatch } from "./match.js";
 
@@ -37,12 +38,14 @@ function clamp(value: number, min: number, max: number): number {
 /**
  * 一个房间 = 一场 5v5～10v10 比赛。
  *
- * 流程：lobby（扫码入座）→ countdown 3 秒 → playing 2:30 → result。
+ * 流程：lobby（扫码入座）→ countdown 3 秒 → playing 5:00 → result。
  * 大厅/结算页的主持人按钮都由大屏页面发消息触发，和 Pico Park 一样没有额外鉴权，
  * 现场请只在主持人电脑上打开 /display/。
  */
 export class GameRoom {
   readonly roomId: string;
+  /** 羊年主题队名，每次房间创建/换一批时随机抽两个、随机分到 A/B。 */
+  private teamNames: [string, string];
   private readonly minTeamSize: number;
   private readonly maxTeamSize: number;
 
@@ -63,6 +66,7 @@ export class GameRoom {
 
   constructor(roomId: string) {
     this.roomId = roomId;
+    this.teamNames = pickTeamNames();
     this.minTeamSize = clamp(
       Number(process.env.MIN_TEAM_SIZE ?? DEFAULT_MIN_TEAM) || DEFAULT_MIN_TEAM,
       1,
@@ -133,6 +137,11 @@ export class GameRoom {
       slot,
       score: 0,
       lines: 0,
+      triggeredLines: 0,
+      cellsPlaced: 0,
+      assistLines: 0,
+      operations: 0,
+      ready: false,
       connected: true,
       nextKey: "O",
     };
@@ -212,6 +221,20 @@ export class GameRoom {
     this.match.rotate(playerId);
   }
 
+  /** 玩家在加入页设置昵称并点准备。昵称可选，最多 4 个字；准备后不可再改。 */
+  setReady(playerId: string, name?: string): void {
+    if (this.phase !== "lobby") return;
+    const player = this.findPlayer(playerId);
+    if (!player || player.ready) return;
+    if (typeof name === "string") {
+      const cleaned = Array.from(name.trim()).slice(0, 4).join("");
+      if (cleaned) player.name = cleaned;
+    }
+    player.ready = true;
+    this.message = this.lobbyMessage();
+    this.broadcast(true, true);
+  }
+
   /** 主持人点开始 / 再来一局。 */
   requestStart(): void {
     if (this.phase !== "lobby" && this.phase !== "result") {
@@ -235,12 +258,20 @@ export class GameRoom {
       this.broadcast(true, true);
       return;
     }
+    const notReady = [...a, ...b].filter((p) => !p.ready).length;
+    if (notReady > 0) {
+      this.message = `还有 ${notReady} 名玩家未准备`;
+      this.broadcast(true, true);
+      return;
+    }
     this.startCountdown();
   }
 
   private startCountdown(): void {
     this.stopLoops();
-    this.match = new TetrisMatch(this.players[0], this.players[1]);
+    this.match = new TetrisMatch(this.players[0], this.players[1], {
+      teamNames: this.teamNames,
+    });
     for (const team of this.players) {
       for (const p of team) {
         p.score = 0;
@@ -311,21 +342,19 @@ export class GameRoom {
     const blue = b.length;
     const redScore = this.match?.snapshot().teams[0].score ?? 0;
     const blueScore = this.match?.snapshot().teams[1].score ?? 0;
-    this.detail = `${TEAMS[0].name} ${redScore} : ${blueScore} ${TEAMS[1].name} · ${red}v${blue}`;
+    this.detail = `${this.teamNames[0]} ${redScore} : ${blueScore} ${this.teamNames[1]} · ${red}v${blue}`;
 
     if (!result) {
       this.message = "比赛结束";
     } else if (result.winner === null) {
-      this.message = "加时结束，双方平局";
+      this.message = "5:00 时间到，双方平局";
     } else {
-      const winnerName = TEAMS[result.winner].name;
+      const winnerName = this.teamNames[result.winner];
       if (result.reason === "topout") {
         const loser = result.loserPlayerId ? this.findPlayer(result.loserPlayerId) : null;
         this.message = loser
-          ? `${TEAMS[loser.team].name} ${loser.name} 卡住，${winnerName} 获胜！`
+          ? `${this.teamNames[loser.team]} ${loser.name} 卡住，${winnerName} 获胜！`
           : `${winnerName} 获胜！`;
-      } else if (result.reason === "overtime") {
-        this.message = `${winnerName} 加时消行获胜！`;
       } else {
         this.message = `${winnerName} 时间到获胜！`;
       }
@@ -344,6 +373,7 @@ export class GameRoom {
       for (const p of team) {
         p.score = 0;
         p.lines = 0;
+        p.ready = false;
         p.nextKey = "O";
       }
     }
@@ -358,6 +388,7 @@ export class GameRoom {
     this.phase = "lobby";
     this.countdown = 0;
     this.detail = "";
+    this.teamNames = pickTeamNames();
     this.players = [[], []];
     this.tokens.clear();
     this.message = this.lobbyMessage();
@@ -382,14 +413,19 @@ export class GameRoom {
   private lobbyMessage(): string {
     const a = this.players[0].length;
     const b = this.players[1].length;
+    const total = a + b;
+    const ready = [...this.players[0], ...this.players[1]].filter((p) => p.ready).length;
     if (a === 0 && b === 0) {
-      return `扫码加入：每队 ${this.minTeamSize}～${this.maxTeamSize} 人，两队人数相同后主持人开始`;
+      return `扫码加入：每队 ${this.minTeamSize}～${this.maxTeamSize} 人，玩家准备后主持人开始`;
     }
     if (a === b) {
-      if (a < this.minTeamSize) return `${TEAMS[0].name} ${a} · ${TEAMS[1].name} ${b}，每队至少 ${this.minTeamSize} 人`;
-      return `${TEAMS[0].name} ${a} · ${TEAMS[1].name} ${b}，人齐了，可以开始！`;
+      if (a < this.minTeamSize) return `${this.teamNames[0]} ${a} · ${this.teamNames[1]} ${b}，每队至少 ${this.minTeamSize} 人`;
+      if (ready < total) {
+        return `${this.teamNames[0]} ${a} · ${this.teamNames[1]} ${b}，还有 ${total - ready} 人未准备`;
+      }
+      return `${this.teamNames[0]} ${a} · ${this.teamNames[1]} ${b}，全部准备，可以开始！`;
     }
-    return `${TEAMS[0].name} ${a} · ${TEAMS[1].name} ${b}，还差 ${Math.abs(a - b)} 人`;
+    return `${this.teamNames[0]} ${a} · ${this.teamNames[1]} ${b}，还差 ${Math.abs(a - b)} 人`;
   }
 
   private currentTeamSize(): number {
@@ -405,7 +441,7 @@ export class GameRoom {
     const [a, b] = this.players;
     if (a.length !== b.length) return false;
     if (a.length < this.minTeamSize || a.length > this.maxTeamSize) return false;
-    return [...a, ...b].every((p) => p.connected);
+    return [...a, ...b].every((p) => p.connected && p.ready);
   }
 
   snapshot(): GameSnapshot {
@@ -440,7 +476,7 @@ export class GameRoom {
     const empty = full ? Array.from(createGrid(width, BOARD_HEIGHT)) : undefined;
     const teamState = (team: PlayerState[], id: TeamId): TeamState => ({
       id,
-      name: TEAMS[id].name,
+      name: this.teamNames[id],
       color: TEAMS[id].color,
       score: 0,
       size: team.length,
@@ -461,7 +497,6 @@ export class GameRoom {
       minTeamSize: this.minTeamSize,
       maxTeamSize: this.maxTeamSize,
       timeLeftMs: MATCH_TIME_MS,
-      overtime: false,
       teams: [teamState(this.players[0], 0), teamState(this.players[1], 1)],
       message: this.message,
       detail: this.detail,

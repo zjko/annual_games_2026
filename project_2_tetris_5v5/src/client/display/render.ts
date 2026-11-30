@@ -64,8 +64,6 @@ export function drawScene(
   drawTeamPanel(ctx, snap, snap.teams[1], RIGHT_X, now);
   drawVs(ctx);
 
-  if (snap.overtime) drawOvertimeBanner(ctx);
-
   if (snap.phase === "countdown") drawCountdown(ctx, snap.countdown);
   if (snap.phase === "result") {
     ctx.fillStyle = "rgba(4,6,14,0.38)";
@@ -112,7 +110,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, snap: GameSnapshot, now: numb
 
   ctx.fillStyle = COLORS.text;
   ctx.font = `800 38px ${FONT}`;
-  ctx.fillText("5v5 俄罗斯方块", 48, 76);
+  ctx.fillText("羊羊方块总动员", 48, 76);
 
   ctx.fillStyle = COLORS.muted;
   ctx.font = `500 17px ${FONT}`;
@@ -123,28 +121,20 @@ function drawHeader(ctx: CanvasRenderingContext2D, snap: GameSnapshot, now: numb
   );
 
   // 中央计时器
-  const pillW = snap.overtime ? 250 : 220;
+  const pillW = 220;
   const pillX = CANVAS_W / 2 - pillW / 2;
   roundRect(ctx, pillX, 30, pillW, 64, 20);
   ctx.fillStyle = "rgba(18,24,44,0.95)";
   ctx.fill();
-  ctx.strokeStyle = snap.overtime
-    ? "rgba(255,210,63,0.75)"
-    : timeLeft(snap) <= 30_000
-      ? "rgba(255,90,95,0.8)"
-      : "rgba(255,255,255,0.10)";
+  ctx.strokeStyle =
+    timeLeft(snap) <= 30_000 ? "rgba(255,90,95,0.8)" : "rgba(255,255,255,0.10)";
   ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.textAlign = "center";
-  ctx.fillStyle = snap.overtime
-    ? COLORS.gold
-    : timeLeft(snap) <= 30_000
-      ? COLORS.red
-      : COLORS.text;
-  ctx.font = `700 ${snap.overtime ? 30 : 40}px ${NUMBER_FONT}`;
-  const clock = formatClock(timeLeft(snap));
-  ctx.fillText(snap.overtime ? `加时 ${clock}` : clock, CANVAS_W / 2, 63);
+  ctx.fillStyle = timeLeft(snap) <= 30_000 ? COLORS.red : COLORS.text;
+  ctx.font = `700 40px ${NUMBER_FONT}`;
+  ctx.fillText(formatClock(timeLeft(snap)), CANVAS_W / 2, 63);
 
   // 右上角：房间 + 状态
   ctx.textAlign = "right";
@@ -164,7 +154,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, snap: GameSnapshot, now: numb
   ctx.fillText(status, CANVAS_W - 48, 84);
 
   // 最后 30 秒的呼吸感（now 用于让主循环保持 60fps 重绘）
-  if (snap.phase === "playing" && timeLeft(snap) <= 30_000 && !snap.overtime) {
+  if (snap.phase === "playing" && timeLeft(snap) <= 30_000) {
     const pulse = 0.35 + 0.25 * Math.sin(now / 160);
     ctx.fillStyle = `rgba(255,90,95,${pulse})`;
     ctx.fillRect(0, CANVAS_H - 4, CANVAS_W, 4);
@@ -577,22 +567,6 @@ function drawLastClear(ctx: CanvasRenderingContext2D, snap: GameSnapshot): void 
   ctx.restore();
 }
 
-function drawOvertimeBanner(ctx: CanvasRenderingContext2D): void {
-  const text = "同分！加时 30 秒 · 先消一行的队伍获胜";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `700 22px ${FONT}`;
-  const w = ctx.measureText(text).width + 56;
-  roundRect(ctx, CANVAS_W / 2 - w / 2, 1040, w, 38, 19);
-  ctx.fillStyle = "rgba(255,210,63,0.13)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,210,63,0.45)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = COLORS.gold;
-  ctx.fillText(text, CANVAS_W / 2, 1059);
-}
-
 function drawCountdown(ctx: CanvasRenderingContext2D, countdown: number): void {
   ctx.fillStyle = "rgba(4,6,14,0.55)";
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -613,7 +587,6 @@ function drawCountdown(ctx: CanvasRenderingContext2D, countdown: number): void {
 }
 
 function drawBottomMessage(ctx: CanvasRenderingContext2D, snap: GameSnapshot): void {
-  if (snap.overtime) return;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(141,150,178,0.9)";

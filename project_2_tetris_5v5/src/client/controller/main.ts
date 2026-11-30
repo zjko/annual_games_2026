@@ -1,5 +1,5 @@
 import type { Dir, GameSnapshot } from "../../shared/types.js";
-import { rankPlayers } from "../../shared/ranking.js";
+import { assignTitles } from "../../shared/titles.js";
 import { GameSocket } from "../shared/ws.js";
 
 const TOKEN_KEY = "tetris5v5-token";
@@ -12,10 +12,46 @@ const pad = document.getElementById("pad")!;
 const overlay = document.getElementById("overlay")!;
 const overlayText = document.getElementById("overlay-text")!;
 const btnRetry = document.getElementById("btn-retry")!;
+const toastEl = document.getElementById("toast")!;
+const setup = document.getElementById("setup")!;
+const setupTeamPill = document.getElementById("setup-team-pill")!;
+const setupDot = document.getElementById("setup-dot")!;
+const setupCurrentName = document.getElementById("setup-current-name")!;
+const setupName = document.getElementById("setup-name") as HTMLInputElement;
+const setupReady = document.getElementById("setup-ready") as HTMLButtonElement;
+let setupPlayerId: string | null = null;
 const buttons = new Map<string, HTMLElement>();
 for (const el of pad.querySelectorAll<HTMLElement>("[data-action]")) {
   buttons.set(el.dataset.action!, el);
 }
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showToast(message: string): void {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+}
+
+/*
+ * 浏览器侧防误触：
+ * 压一条 history 哨兵，用户按返回/左滑返回时立刻 push 回来，页面不离开。
+ * iOS 的系统边缘手势无法 100% 拦截，但绝大多数情况下会回到本页。
+ */
+function installBackGuard(): void {
+  try {
+    history.pushState({ tetrisBackGuard: true }, "", location.href);
+    window.addEventListener("popstate", () => {
+      history.pushState({ tetrisBackGuard: true }, "", location.href);
+      showToast("请勿后退，继续比赛");
+    });
+  } catch {
+    /* 隐私模式/受限浏览器忽略 */
+  }
+}
+
+installBackGuard();
 
 const socket = new GameSocket();
 let myId: string | null = null;
@@ -80,11 +116,29 @@ socket.onMessage((msg) => {
 
 btnRetry.addEventListener("click", join);
 
+function sendReady(): void {
+  if (!myId) return;
+  socket.send({ type: "ready", name: setupName.value });
+  setupReady.disabled = true;
+  setupReady.textContent = "准备中…";
+}
+
+setupReady.addEventListener("click", sendReady);
+setupName.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    sendReady();
+  }
+});
+
 function renderIdentity(snap: GameSnapshot): void {
   const me = myId
     ? snap.teams.flatMap((t) => t.players).find((p) => p.id === myId)
     : undefined;
   if (!me) {
+    setup.hidden = true;
+    setupPlayerId = null;
+    document.title = "未入座 · 羊羊方块总动员";
     whoName.textContent = "—";
     whoStatus.textContent = "你不在本局，请重新扫码或点「重新加入」";
     return;
@@ -92,6 +146,9 @@ function renderIdentity(snap: GameSnapshot): void {
 
   const team = snap.teams[me.team];
   const other = snap.teams[1 - me.team];
+
+  // 浏览器标签标题显示「队伍名 · 玩家名」，多标签测试时方便区分。
+  document.title = `${team.name} · ${me.name}`;
 
   document.documentElement.style.setProperty("--team", team.color);
   document.documentElement.style.setProperty("--me", me.color);
@@ -106,8 +163,28 @@ function renderIdentity(snap: GameSnapshot): void {
   // 小黑的深色名字在深色背景上看不清：文字用浅色，色块/按钮仍然显示真实颜色
   whoName.style.color = isDark(me.color) ? "#E6EAF8" : me.color;
 
+  // 加入后、准备前：显示昵称输入 + 准备按钮；所有人准备后主持人才可以开始。
+  const showSetup = snap.phase === "lobby" && !me.ready;
+  setup.hidden = !showSetup;
+  if (showSetup) {
+    if (setupPlayerId !== me.id) {
+      setupPlayerId = me.id;
+      setupTeamPill.textContent = team.name;
+      setupTeamPill.style.background = team.color;
+      setupDot.style.background = me.color;
+      setupCurrentName.textContent = me.name;
+      setupName.value = me.name;
+      setupReady.disabled = false;
+      setupReady.textContent = "准 备";
+    }
+  } else {
+    setupPlayerId = null;
+  }
+
   if (snap.phase === "lobby") {
-    whoStatus.textContent = `${team.name} ${team.players.length} 人 · ${other.name} ${other.players.length} 人 · 等待主持人开始`;
+    whoStatus.textContent = `${team.name} ${team.players.length} 人 · ${other.name} ${other.players.length} 人 · ${
+      me.ready ? "已准备，等待主持人开始" : "请先准备"
+    }`;
   } else if (snap.phase === "countdown") {
     whoStatus.textContent = `${snap.countdown} 秒后开始，请看大屏`;
   } else if (snap.phase === "playing") {
@@ -118,10 +195,9 @@ function renderIdentity(snap: GameSnapshot): void {
       winner === null || winner === undefined
         ? "平局"
         : `${snap.teams[winner].name}获胜`;
-    const ranking = rankPlayers(snap.teams);
-    const mine = ranking.find((p) => p.id === me.id);
-    const rankText = mine ? `第 ${mine.rank} 名 / ${ranking.length} · ` : "";
-    whoStatus.textContent = `${winnerText} · ${rankText}你 ${me.score} 分 · ${me.lines} 行`;
+    const mine = assignTitles(team.players).find((p) => p.id === me.id);
+    const titleText = mine ? `你是「${mine.titleLabel}」` : "";
+    whoStatus.textContent = `${winnerText} · ${titleText}`;
   }
 }
 

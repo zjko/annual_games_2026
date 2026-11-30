@@ -153,6 +153,11 @@ wss.on("connection", (ws, req) => {
       return;
     }
 
+    if (msg.type === "ready" && role === "player" && playerId) {
+      room.setReady(playerId, msg.name);
+      return;
+    }
+
     if (msg.type === "input" && role === "player" && playerId) {
       room.setInput(playerId, msg.dir);
       return;
@@ -181,6 +186,6 @@ wss.on("connection", (ws, req) => {
 });
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`5v5 俄罗斯方块运行于 http://0.0.0.0:${PORT}`);
+  console.log(`羊羊方块总动员运行于 http://0.0.0.0:${PORT}`);
   console.log(`房间号: ${ROOM_ID}，每队 ${process.env.MIN_TEAM_SIZE ?? 5}～${process.env.MAX_TEAM_SIZE ?? 10} 人`);
 });

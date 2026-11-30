@@ -3,20 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>5v5 俄罗斯方块 · 年会大屏</title>
+    <title>羊羊方块总动员 · 年会大屏</title>
     <!-- 固定资源基准：无论从 /、/display 还是 /display/ 打开，CSS/JS 都按 /display/ 解析 -->
     <base href="/display/" />
     <link rel="stylesheet" href="./display.css" />
   </head>
   <body>
-    <canvas id="game" width="1920" height="1080" aria-label="5v5 俄罗斯方块比赛画面"></canvas>
+    <canvas id="game" width="1920" height="1080" aria-label="羊羊方块总动员比赛画面"></canvas>
 
     <section id="lobby" class="overlay">
       <div class="card lobby-card">
         <header class="lobby-head">
           <div>
             <p class="eyebrow">2026 年会 · 团队竞技</p>
-            <h1>5v5 俄罗斯方块</h1>
+            <h1>羊羊方块总动员</h1>
             <p class="sub">每队 5～10 人 · 手机扫码当手柄 · 大屏看两块共享棋盘</p>
           </div>
           <div class="lobby-actions">
@@ -36,14 +36,14 @@
           <div class="teams">
             <div class="team-col" id="team-0">
               <div class="team-head">
-                <span class="team-name">A队</span>
+                <span class="team-name" id="team-name-0">A队</span>
                 <span class="team-count" id="count-0">0/10</span>
               </div>
               <div class="seat-grid" id="seats-0"></div>
             </div>
             <div class="team-col" id="team-1">
               <div class="team-head">
-                <span class="team-name">B队</span>
+                <span class="team-name" id="team-name-1">B队</span>
                 <span class="team-count" id="count-1">0/10</span>
               </div>
               <div class="seat-grid" id="seats-1"></div>
@@ -60,11 +60,9 @@
         <p class="eyebrow">比赛结束</p>
         <h1 id="result-title">—</h1>
         <p id="result-reason" class="sub"></p>
-        <p id="result-score" class="score-line"></p>
 
-        <div id="result-ranking" class="ranking-list"></div>
+        <div id="result-teams" class="result-teams"></div>
 
-        <p id="result-mvp" class="mvp"></p>
         <p id="result-hint" class="hint"></p>
 
         <div class="result-actions">

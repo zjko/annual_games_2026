@@ -1,4 +1,5 @@
 import { TetrisMatch, applyLineClearScore } from "../src/server/game/match.js";
+import { GameRoom } from "../src/server/game/room.js";
 import {
   clearRows,
   collidesGrid,
@@ -14,7 +15,8 @@ import {
   shuffleBag,
   spawnX,
 } from "../src/shared/tetromino.js";
-import { rankPlayers } from "../src/shared/ranking.js";
+import { assignTitles } from "../src/shared/titles.js";
+import { TEAM_NAME_POOL } from "../src/shared/team-names.js";
 import {
   boardWidthFor,
   LANE_WIDTH,
@@ -22,7 +24,6 @@ import {
   type PieceKey,
   type PlayerState,
   type TeamId,
-  type TeamState,
 } from "../src/shared/types.js";
 
 let passed = 0;
@@ -61,6 +62,11 @@ function makeTeam(size: number, team: TeamId): PlayerState[] {
       slot,
       score: 0,
       lines: 0,
+      triggeredLines: 0,
+      cellsPlaced: 0,
+      assistLines: 0,
+      operations: 0,
+      ready: false,
       connected: true,
       nextKey: "O" as PieceKey,
     };
@@ -89,6 +95,10 @@ check(
   [5, 6, 7, 8, 9, 10].map(boardWidthFor).join(",") === "19,23,27,31,35,39",
   `5v5=19，10v10=39`
 );
+check(
+  "少于 3 人按 3 人宽度（11 列）",
+  boardWidthFor(1) === 11 && boardWidthFor(2) === 11 && boardWidthFor(3) === 11
+);
 const W = 19;
 const H = 20;
 let g = createGrid(W, H);
@@ -107,35 +117,72 @@ const scoreTeam = makeTeam(2, 0);
 const scoreTrigger = scoreTeam[0];
 const scoreGained = applyLineClearScore(scoreTeam, scoreTrigger, 2);
 check(
-  "消 2 行：全员 +200，触发者再 +20",
-  scoreTeam[0].score === 220 && scoreTeam[1].score === 200 && scoreGained === 420,
+  "消 2 行：全员 +200，触发者再 +100",
+  scoreTeam[0].score === 300 && scoreTeam[1].score === 200 && scoreGained === 500,
   `触发者 ${scoreTeam[0].score}，队友 ${scoreTeam[1].score}，团队 +${scoreGained}`
 );
 
-const teamState = (id: TeamId, players: PlayerState[]): TeamState => ({
-  id,
-  name: id === 0 ? "A队" : "B队",
-  color: "#8D96B2",
-  score: 0,
-  size: players.length,
-  players,
-});
-const rankA = makeTeam(2, 0);
-const rankB = makeTeam(2, 1);
-rankA[0] = { ...rankA[0], score: 200 };
-rankA[1] = { ...rankA[1], score: 200 };
-rankB[0] = { ...rankB[0], score: 210 };
-rankB[1] = { ...rankB[1], score: 200 };
-const ranked = rankPlayers([teamState(0, rankA), teamState(1, rankB)]);
+const titleTeam = makeTeam(5, 0);
+titleTeam[0].triggeredLines = 3;
+titleTeam[1].cellsPlaced = 40;
+titleTeam[2].assistLines = 4;
+titleTeam[3].operations = 30;
+const titled = assignTitles(titleTeam);
+const titleById = new Map(titled.map((p) => [p.id, p.title]));
 check(
-  "游戏结束后按个人得分倒排、同分并列",
-  ranked[0].score === 210 &&
-    ranked[0].rank === 1 &&
-    ranked[1].rank === 2 &&
-    ranked[2].rank === 2 &&
-    ranked[3].rank === 2,
-  ranked.map((p) => `${p.name}:${p.score}(#${p.rank})`).join(" ")
+  "5v5 一人一个称号",
+  new Set(titled.map((p) => p.title)).size === 5,
+  titled.map((p) => `${p.name}:${p.titleLabel}`).join(" ")
 );
+check(
+  "称号按统计分配（MVP / 砖块 / 搭档 / 操作 / 关键拼图）",
+  titleById.get(titleTeam[0].id) === "mvp" &&
+    titleById.get(titleTeam[1].id) === "bricks" &&
+    titleById.get(titleTeam[2].id) === "partner" &&
+    titleById.get(titleTeam[3].id) === "actions" &&
+    titleById.get(titleTeam[4].id) === "cornerstone"
+);
+
+const sixTeam = makeTeam(6, 0);
+sixTeam[0].triggeredLines = 2;
+sixTeam[1].cellsPlaced = 32;
+sixTeam[2].assistLines = 3;
+sixTeam[3].operations = 20;
+const sixTitled = assignTitles(sixTeam);
+check(
+  "6 人队第四个之后都是关键拼图",
+  sixTitled.filter((p) => p.title === "cornerstone").length === 2 &&
+    sixTitled.filter((p) => p.title === "mvp").length === 1
+);
+
+console.log("\n【准备与昵称】");
+const prevMin = process.env.MIN_TEAM_SIZE;
+process.env.MIN_TEAM_SIZE = "1";
+const readyRoom = new GameRoom("verify-ready");
+const readyP1 = readyRoom.joinPlayer()!;
+const readyP2 = readyRoom.joinPlayer()!;
+check("加入后未准备不能开始", readyRoom.snapshot().canStart === false);
+readyRoom.setReady(readyP1.playerId, "自定义名");
+check("只有部分玩家准备时不能开始", readyRoom.snapshot().canStart === false);
+readyRoom.setReady(readyP2.playerId, "超长名字测试");
+const readySnap = readyRoom.snapshot();
+const readyNames = readySnap.teams.flatMap((t) => t.players.map((p) => p.name));
+check(
+  "所有人准备后可以开始，昵称最多 4 个字",
+  readySnap.canStart &&
+    readyNames.includes("自定义名") &&
+    readyNames.includes("超长名字"),
+  readyNames.join(" / ")
+);
+const readyTeamNames = readySnap.teams.map((t) => t.name);
+check(
+  "两队是随机羊年队名且不重复",
+  readyTeamNames[0] !== readyTeamNames[1] &&
+    readyTeamNames.every((name) => (TEAM_NAME_POOL as readonly string[]).includes(name)),
+  readyTeamNames.join(" vs ")
+);
+if (prevMin === undefined) delete process.env.MIN_TEAM_SIZE;
+else process.env.MIN_TEAM_SIZE = prevMin;
 
 console.log("\n【碰撞】");
 g = createGrid(W, H);
@@ -181,7 +228,7 @@ m2.begin();
 (m2 as any).timeLeftMs = 1;
 m2.tick(16);
 check(
-  "2:30 时间到，比分高者胜",
+  "5:00 时间到，比分高者胜",
   m2.matchResult?.winner === 0 && m2.matchResult?.reason === "time",
   `120 : 0`
 );
@@ -191,9 +238,9 @@ m3.begin();
 (m3 as any).timeLeftMs = 1;
 m3.tick(16);
 check(
-  "同分进 30 秒加时",
-  m3.snapshot().overtime && m3.matchResult === null,
-  `加时剩余 ${m3.snapshot().timeLeftMs}ms`
+  "5:00 到时间同分直接平局（不加时）",
+  m3.matchResult?.reason === "draw" && m3.matchResult?.winner === null,
+  `reason=${m3.matchResult?.reason} winner=${m3.matchResult?.winner}`
 );
 
 console.log("\n【5v5 / 10v10】");

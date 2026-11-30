@@ -9,7 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0a0d18" />
-    <title>5v5 俄罗斯方块 · 手柄</title>
+    <title>羊羊方块总动员 · 手柄</title>
     <!-- 固定资源基准：从 /controller 或 /controller/ 打开都能加载 CSS/JS -->
     <base href="/controller/" />
     <link rel="stylesheet" href="./controller.css" />
@@ -47,6 +47,34 @@
         </svg>
       </button>
     </main>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <div id="setup" class="setup" hidden>
+      <div class="setup-card">
+        <p class="setup-eyebrow">加入成功</p>
+        <div class="setup-team">
+          <span id="setup-team-pill" class="team-pill">A队</span>
+          <span class="who-label">你的颜色</span>
+        </div>
+        <div class="setup-who">
+          <span id="setup-dot" class="color-dot"></span>
+          <span id="setup-current-name" class="setup-current-name">小红</span>
+        </div>
+        <label class="setup-label" for="setup-name">昵称（可选，最多 4 个字）</label>
+        <input
+          id="setup-name"
+          class="setup-input"
+          type="text"
+          maxlength="4"
+          autocomplete="off"
+          enterkeyhint="done"
+          placeholder="不填就用默认名"
+        />
+        <button id="setup-ready" class="setup-ready" type="button">准 备</button>
+        <p class="setup-hint">所有玩家准备后，主持人才能开始</p>
+      </div>
+    </div>
 
     <div id="overlay" class="overlay" hidden>
       <p id="overlay-text" class="overlay-text"></p>

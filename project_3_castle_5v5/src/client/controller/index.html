@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0a0d18" />
+    <title>5v5 堆城堡 · 手柄</title>
+    <!-- 固定资源基准：从 /controller 或 /controller/ 打开都能加载 CSS/JS -->
+    <base href="/controller/" />
+    <link rel="stylesheet" href="./controller.css" />
+  </head>
+  <body>
+    <header class="who">
+      <div class="who-top">
+        <span id="team-pill" class="team-pill">连接中</span>
+        <span class="who-label">你的颜色</span>
+      </div>
+      <div class="who-main">
+        <span id="color-dot" class="color-dot"></span>
+        <span id="who-name" class="who-name">—</span>
+      </div>
+      <div id="who-status" class="who-status">请稍候</div>
+      <div class="next-box">
+        <span class="next-label">下一块</span>
+        <canvas id="next" width="72" height="72" aria-label="下一块砖"></canvas>
+      </div>
+    </header>
+
+    <main id="pad" class="pad">
+      <button type="button" class="pad-btn move" data-action="left" aria-label="左移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 L7 12 L16 20 Z" /></svg>
+        <span class="pad-label">左移</span>
+      </button>
+      <button type="button" class="pad-btn move" data-action="right" aria-label="右移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 L17 12 L8 20 Z" /></svg>
+        <span class="pad-label">右移</span>
+      </button>
+      <button type="button" class="pad-btn rotate" data-action="rotate" aria-label="旋转">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 5a7 7 0 1 1-6.3 3.9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+          <path d="M12 1.5 L12 8.5 L6.5 5 Z" />
+        </svg>
+        <span class="pad-label">旋转</span>
+      </button>
+      <button type="button" class="pad-btn drop" data-action="drop" aria-label="落下">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 L12 15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
+          <path d="M5.5 11 L12 18 L18.5 11 Z" />
+          <rect x="5" y="20" width="14" height="2.2" rx="1.1" />
+        </svg>
+        <span class="pad-label">落下</span>
+      </button>
+    </main>
+
+    <p class="hint">看大屏瞄准 · 点「落下」直接放置</p>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <div id="overlay" class="overlay" hidden>
+      <p id="overlay-text" class="overlay-text"></p>
+      <button type="button" id="btn-retry" class="overlay-btn">重新加入</button>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

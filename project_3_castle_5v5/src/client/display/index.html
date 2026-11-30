@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>5v5 堆城堡 · 年会大屏</title>
+    <!-- 固定资源基准：无论从 /、/display 还是 /display/ 打开，CSS/JS 都按 /display/ 解析 -->
+    <base href="/display/" />
+    <link rel="stylesheet" href="./display.css" />
+  </head>
+  <body>
+    <canvas id="game" width="1920" height="1080" aria-label="5v5 堆城堡比赛画面"></canvas>
+
+    <section id="lobby" class="overlay">
+      <div class="card lobby-card">
+        <header class="lobby-head">
+          <div>
+            <p class="eyebrow">2026 年会 · 团队建造</p>
+            <h1>5v5 堆城堡</h1>
+            <p class="sub">每队 5 人 · 共享一块棋盘 · 先按蓝图堆满城堡者获胜</p>
+          </div>
+          <div class="lobby-actions">
+            <button id="btn-start" type="button" class="btn primary" disabled>开始建造</button>
+            <button id="btn-clear" type="button" class="btn ghost">清空座位</button>
+          </div>
+        </header>
+
+        <div class="lobby-grid">
+          <div class="join-card">
+            <div class="qr-wrap"><img id="qr" alt="加入游戏的二维码" /></div>
+            <a id="join-link" href="#" target="_blank" rel="noopener">手柄链接</a>
+            <p class="room">房间：<code id="room-id">—</code></p>
+            <p class="join-hint">扫码后手柄上会显示你的<b>队伍</b>和<b>颜色</b>。</p>
+            <p class="join-hint">目标城堡 <b>296</b> 格：落在蓝图内是城堡，落在蓝图外是废料。</p>
+          </div>
+
+          <div class="teams">
+            <div class="team-col" id="team-0">
+              <div class="team-head">
+                <span class="team-name">A队</span>
+                <span class="team-count" id="count-0">0/5</span>
+              </div>
+              <div class="seat-grid" id="seats-0"></div>
+            </div>
+            <div class="team-col" id="team-1">
+              <div class="team-head">
+                <span class="team-name">B队</span>
+                <span class="team-count" id="count-1">0/5</span>
+              </div>
+              <div class="seat-grid" id="seats-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <p id="lobby-hint" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="result" class="overlay hidden">
+      <div class="card result-card">
+        <p class="eyebrow">建造结束</p>
+        <h1 id="result-title">—</h1>
+        <p id="result-reason" class="sub"></p>
+        <p id="result-detail" class="result-detail"></p>
+
+        <div id="result-teams" class="result-teams"></div>
+
+        <p id="result-hint" class="hint"></p>
+
+        <div class="result-actions">
+          <button id="btn-rematch" type="button" class="btn primary">再来一局</button>
+          <button id="btn-new" type="button" class="btn ghost">换一批</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

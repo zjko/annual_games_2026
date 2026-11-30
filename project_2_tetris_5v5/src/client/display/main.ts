@@ -1,5 +1,5 @@
-import type { GameSnapshot, PlayerState } from "../../shared/types.js";
-import { rankPlayers, type RankedPlayer } from "../../shared/ranking.js";
+import type { GameSnapshot, PlayerState, TeamState } from "../../shared/types.js";
+import { assignTitles, type PlayerWithTitle } from "../../shared/titles.js";
 import { drawScene } from "./render.js";
 import { GameSocket } from "../shared/ws.js";
 
@@ -10,8 +10,7 @@ const lobbyEl = document.getElementById("lobby")!;
 const resultEl = document.getElementById("result")!;
 const resultTitle = document.getElementById("result-title")!;
 const resultReason = document.getElementById("result-reason")!;
-const resultScore = document.getElementById("result-score")!;
-const resultMvp = document.getElementById("result-mvp")!;
+const resultTeamsEl = document.getElementById("result-teams")!;
 const resultHint = document.getElementById("result-hint")!;
 const btnStart = document.getElementById("btn-start") as HTMLButtonElement;
 const btnClear = document.getElementById("btn-clear") as HTMLButtonElement;
@@ -29,11 +28,14 @@ const countEls = [
   document.getElementById("count-0")!,
   document.getElementById("count-1")!,
 ];
+const teamNameEls = [
+  document.getElementById("team-name-0")!,
+  document.getElementById("team-name-1")!,
+];
 const seatGrids = [
   document.getElementById("seats-0")!,
   document.getElementById("seats-1")!,
 ];
-const resultRanking = document.getElementById("result-ranking")!;
 
 const socket = new GameSocket();
 let lastSnap: GameSnapshot | null = null;
@@ -99,7 +101,10 @@ function renderLobby(snap: GameSnapshot): void {
   roomIdEl.textContent = snap.roomId;
 
   const key = JSON.stringify({
-    teams: snap.teams.map((t) => t.players.map((p) => [p.slot, p.name, p.color, p.connected])),
+    names: snap.teams.map((t) => t.name),
+    teams: snap.teams.map((t) =>
+      t.players.map((p) => [p.slot, p.name, p.color, p.connected, p.ready])
+    ),
     canStart: snap.canStart,
     message: snap.message,
   });
@@ -118,6 +123,7 @@ function renderLobby(snap: GameSnapshot): void {
   for (let ti = 0; ti < 2; ti++) {
     const team = snap.teams[ti];
     teamCols[ti].dataset.team = String(ti);
+    teamNameEls[ti].textContent = team.name;
     countEls[ti].textContent = `${team.players.length}/${snap.maxTeamSize}`;
     const seats: HTMLElement[] = [];
     for (let slot = 0; slot < snap.maxTeamSize; slot++) {
@@ -137,17 +143,20 @@ function renderLobby(snap: GameSnapshot): void {
 
 function seatEl(player: PlayerState): HTMLElement {
   const el = document.createElement("div");
-  el.className = "seat";
+  el.className = player.ready ? "seat ready" : "seat";
   const dot = document.createElement("span");
   dot.className = "dot";
   dot.style.background = player.color;
   const name = document.createElement("span");
   name.className = "pname";
   name.textContent = player.name;
+  const ready = document.createElement("span");
+  ready.className = "pready";
+  ready.textContent = player.ready ? "已准备" : "未准备";
   const slot = document.createElement("span");
   slot.className = "pslot";
   slot.textContent = `${player.slot + 1}`;
-  el.append(dot, name, slot);
+  el.append(dot, name, ready, slot);
   return el;
 }
 
@@ -158,8 +167,15 @@ function renderResult(snap: GameSnapshot): void {
     winner,
     reason: result?.reason,
     loser: result?.loserPlayerId,
-    scores: snap.teams.map((t) => t.score),
-    players: snap.teams.flatMap((t) => t.players.map((p) => [p.id, p.score])),
+    players: snap.teams.flatMap((t) =>
+      t.players.map((p) => [
+        p.id,
+        p.triggeredLines,
+        p.cellsPlaced,
+        p.assistLines,
+        p.operations,
+      ])
+    ),
     canStart: snap.canStart,
   });
   if (key === lastResultKey) return;
@@ -172,82 +188,90 @@ function renderResult(snap: GameSnapshot): void {
 
   const reasonText: Record<string, string> = {
     topout: "对手有人被顶穿，比赛立即结束",
-    time: "2:30 时间到，按团队总分决胜",
-    overtime: "加时赛先消一行，拿到决胜分",
-    draw: "加时结束，双方同分",
+    time: "5:00 时间到，按团队总分决胜",
+    draw: "5:00 时间到，双方同分",
   };
   resultReason.textContent = reasonText[result?.reason ?? ""] ?? "";
 
-  const scoreLine = document.createElement("span");
-  const teamA = document.createElement("span");
-  teamA.className = "team-a";
-  teamA.textContent = `${snap.teams[0].name} ${snap.teams[0].score.toLocaleString("en-US")}`;
-  const colon = document.createElement("span");
-  colon.textContent = "  :  ";
-  const teamB = document.createElement("span");
-  teamB.className = "team-b";
-  teamB.textContent = `${snap.teams[1].name} ${snap.teams[1].score.toLocaleString("en-US")}`;
-  scoreLine.append(teamA, colon, teamB);
-  resultScore.replaceChildren(scoreLine);
-
-  const ranking = rankPlayers(snap.teams);
-  resultRanking.replaceChildren(
-    ...ranking.map((player) => resultRow(player, result?.loserPlayerId))
+  // 获胜队在上、失败队在下；队伍内部所有人排成一行，MVP 放最中间。
+  const order: (0 | 1)[] = winner === null ? [0, 1] : [winner, (1 - winner) as 0 | 1];
+  resultTeamsEl.replaceChildren(
+    ...order.map((teamIndex) =>
+      renderTeamBlock(snap.teams[teamIndex], winner, result?.loserPlayerId)
+    )
   );
-
-  const top = ranking.filter((player) => player.rank === 1);
-  if (top.length > 0) {
-    const names = top.slice(0, 3).map((p) => `${p.teamName} ${p.name}`).join("、");
-    const more = top.length > 3 ? ` 等 ${top.length} 人` : "";
-    resultMvp.textContent = `个人得分第 1 名：${names}${more} · ${top[0].score.toLocaleString("en-US")} 分`;
-  } else {
-    resultMvp.textContent = "";
-  }
 
   btnRematch.disabled = !snap.canStart;
   resultHint.textContent = snap.canStart
-    ? "按个人得分倒排；同分并列。可以「再来一局」，或「换一批」让下一组扫码。"
+    ? "最终按称号颁奖：团队MVP 在队伍最中间；不显示个人/团队积分。可以「再来一局」，或「换一批」让下一组扫码。"
     : "有玩家掉线或人数不齐：等他们回到手柄页，或按「换一批」。";
 }
 
-function resultRow(player: RankedPlayer, loserId?: string): HTMLElement {
+function renderTeamBlock(
+  team: TeamState,
+  winner: 0 | 1 | null,
+  loserId?: string
+): HTMLElement {
+  const isWinner = winner !== null && winner === team.id;
+  const isLoser = winner !== null && winner !== team.id;
+  const block = document.createElement("section");
+  block.className = `result-team-block${isWinner ? " winner" : ""}${isLoser ? " loser" : ""}`;
+
+  const head = document.createElement("div");
+  head.className = "result-team-head";
+  const name = document.createElement("h2");
+  name.textContent = team.name;
+  const tag = document.createElement("span");
+  tag.className = "result-team-tag";
+  tag.textContent = winner === null ? "平局" : isWinner ? "获胜" : "亚军";
+  head.append(name, tag);
+
+  const members = assignTitles(team.players);
+  const mvp = members.find((player) => player.title === "mvp");
+  const others = members
+    .filter((player) => player.title !== "mvp")
+    .sort((a, b) => a.slot - b.slot);
+  const arranged: PlayerWithTitle[] = others.slice();
+  if (mvp) arranged.splice(Math.floor(members.length / 2), 0, mvp);
+
   const row = document.createElement("div");
-  row.className = player.rank === 1 ? "rank-row top" : "rank-row";
+  row.className = `member-row n-${Math.max(1, arranged.length)}`;
+  row.append(...arranged.map((player) => renderMemberCard(player, player.id === loserId)));
 
-  const rank = document.createElement("span");
-  rank.className = "rank-no";
-  rank.textContent = String(player.rank);
+  block.append(head, row);
+  return block;
+}
 
-  const team = document.createElement("span");
-  team.className = "rank-team";
-  team.textContent = player.teamName;
+function renderMemberCard(player: PlayerWithTitle, topout: boolean): HTMLElement {
+  const card = document.createElement("div");
+  card.className = `member-card${player.title === "mvp" ? " mvp" : ""}`;
 
-  const who = document.createElement("span");
-  who.className = "rank-who";
   const dot = document.createElement("span");
-  dot.className = "rank-dot";
+  dot.className = "member-dot";
   dot.style.background = player.color;
+
   const name = document.createElement("span");
-  name.className = "rank-name";
+  name.className = "member-name";
   name.textContent = player.name;
-  who.append(dot, name);
-  if (player.id === loserId) {
+
+  const title = document.createElement("span");
+  title.className = `member-title title-${player.title}`;
+  title.textContent = player.titleLabel;
+
+  card.append(dot, name, title);
+  if (topout) {
     const tag = document.createElement("span");
-    tag.className = "rank-tag";
+    tag.className = "member-tag";
     tag.textContent = "卡住";
-    who.append(tag);
+    card.append(tag);
   }
-
-  const score = document.createElement("span");
-  score.className = "rank-score";
-  score.textContent = player.score.toLocaleString("en-US");
-
-  const lines = document.createElement("span");
-  lines.className = "rank-lines";
-  lines.textContent = `${player.lines} 行`;
-
-  row.append(rank, team, who, score, lines);
-  return row;
+  if (player.title === "mvp") {
+    const crown = document.createElement("span");
+    crown.className = "member-crown";
+    crown.textContent = "★";
+    card.append(crown);
+  }
+  return card;
 }
 
 /* ---------- 画布尺寸 + 加入信息 ---------- */

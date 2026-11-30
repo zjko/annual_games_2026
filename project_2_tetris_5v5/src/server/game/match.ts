@@ -5,7 +5,6 @@ import {
   LINE_TEAM_POINTS,
   LINE_TRIGGER_BONUS,
   MATCH_TIME_MS,
-  OVERTIME_MS,
   TEAMS,
   type ActivePieceState,
   type Dir,
@@ -45,7 +44,7 @@ const MAX_STEP_MS = 100;
 /**
  * 消行计分：
  * - 本队每个成员 +100 × 行数；
- * - 触发消除的玩家再 +10 × 行数；
+ * - 触发消除的玩家再 +50 × 行数；
  * - 返回本队总分增量（全员基础分 + 触发奖励）。
  */
 export function applyLineClearScore(
@@ -91,6 +90,8 @@ export type MatchOptions = {
   laneWidth?: number;
   height?: number;
   rng?: () => number;
+  /** 房间随机抽到的两队羊年队名；不传则用默认 A队/B队。 */
+  teamNames?: [string, string];
 };
 
 /**
@@ -116,8 +117,6 @@ export class TetrisMatch {
   private tickCount = 0;
   private elapsedMs = 0;
   private timeLeftMs = MATCH_TIME_MS;
-  private overtime = false;
-  private overtimeLeftMs = 0;
   private result: MatchResult | null = null;
   private lastClear: LastClear | null = null;
 
@@ -127,10 +126,11 @@ export class TetrisMatch {
     this.height = options.height ?? BOARD_HEIGHT;
     this.width = boardWidthFor(this.teamSize);
     this.rng = options.rng ?? Math.random;
+    const teamNames = options.teamNames ?? [TEAMS[0].name, TEAMS[1].name];
 
     this.teams = [
-      this.makeTeam(0, team0, TEAMS[0].name, TEAMS[0].color),
-      this.makeTeam(1, team1, TEAMS[1].name, TEAMS[1].color),
+      this.makeTeam(0, team0, teamNames[0], TEAMS[0].color),
+      this.makeTeam(1, team1, teamNames[1], TEAMS[1].color),
     ];
     for (const team of this.teams) {
       for (const player of team.players) {
@@ -168,8 +168,6 @@ export class TetrisMatch {
     this.tickCount = 0;
     this.elapsedMs = 0;
     this.timeLeftMs = MATCH_TIME_MS;
-    this.overtime = false;
-    this.overtimeLeftMs = 0;
     this.result = null;
     this.lastClear = null;
 
@@ -186,6 +184,10 @@ export class TetrisMatch {
       for (const player of team.players) {
         player.score = 0;
         player.lines = 0;
+        player.triggeredLines = 0;
+        player.cellsPlaced = 0;
+        player.assistLines = 0;
+        player.operations = 0;
         this.bags.set(player.id, shuffleBag(this.rng));
         player.nextKey = this.drawFromBag(player.id);
         this.inputs.set(player.id, { dir: 0, repeatMs: 0 });
@@ -235,24 +237,11 @@ export class TetrisMatch {
     this.tickCount += 1;
     this.elapsedMs += dt;
 
-    if (this.overtime) {
-      this.overtimeLeftMs -= dt;
-      if (this.overtimeLeftMs <= 0) {
-        this.finishDraw();
-        return;
-      }
-    } else {
-      this.timeLeftMs -= dt;
-      if (this.timeLeftMs <= 0) {
-        this.timeLeftMs = 0;
-        if (this.teams[0].score === this.teams[1].score) {
-          this.overtime = true;
-          this.overtimeLeftMs = OVERTIME_MS;
-        } else {
-          this.finishByTime();
-          return;
-        }
-      }
+    this.timeLeftMs -= dt;
+    if (this.timeLeftMs <= 0) {
+      this.timeLeftMs = 0;
+      this.finishByTime();
+      return;
     }
 
     for (const team of this.teams) {
@@ -344,8 +333,7 @@ export class TetrisMatch {
       boardHeight: this.height,
       minTeamSize: 5,
       maxTeamSize: 10,
-      timeLeftMs: this.overtime ? Math.max(0, this.overtimeLeftMs) : Math.max(0, this.timeLeftMs),
-      overtime: this.overtime,
+      timeLeftMs: Math.max(0, this.timeLeftMs),
       teams,
       message: "",
       detail: "",
@@ -404,6 +392,10 @@ export class TetrisMatch {
     if (collidesOccupied(team.grid, this.width, this.height, cells, occupied)) return false;
     piece.x += dx;
     piece.y += dy;
+    if (dx !== 0) {
+      const player = this.playerById.get(piece.playerId);
+      if (player) player.operations += 1;
+    }
     return true;
   }
 
@@ -416,6 +408,8 @@ export class TetrisMatch {
         piece.rotation = rotation;
         piece.x += dx;
         piece.y += dy;
+        const player = this.playerById.get(piece.playerId);
+        if (player) player.operations += 1;
         return true;
       }
     }
@@ -432,16 +426,38 @@ export class TetrisMatch {
   private lockPiece(team: TeamBoard, piece: Piece, player: PlayerState): void {
     const cells = pieceCells(piece.key, piece.rotation, piece.x, piece.y);
     lockCells(team.grid, this.width, cells, player.colorIndex + 1);
+    player.cellsPlaced += cells.length;
     const rows = fullRows(team.grid, this.width, this.height);
     team.pieces.delete(piece.playerId);
 
     if (rows.length > 0) {
+      // 消行前按颜色统计助攻：一行里除了触发者之外，还有哪些玩家的格子。
+      const assistByRow = rows.map((row) => {
+        const owners = new Set<string>();
+        const start = row * this.width;
+        for (let x = 0; x < this.width; x++) {
+          const value = team.grid[start + x];
+          if (value === 0) continue;
+          const owner = team.players.find((p) => p.colorIndex === value - 1);
+          if (owner) owners.add(owner.id);
+        }
+        return owners;
+      });
+
       team.grid = clearRows(team.grid, this.width, this.height, rows);
       const base = rows.length * LINE_TEAM_POINTS;
       const bonus = rows.length * LINE_TRIGGER_BONUS;
       const gained = applyLineClearScore(team.players, player, rows.length);
+      player.triggeredLines += rows.length;
+      for (const owners of assistByRow) {
+        for (const ownerId of owners) {
+          if (ownerId === player.id) continue;
+          const teammate = team.players.find((p) => p.id === ownerId);
+          if (teammate) teammate.assistLines += 1;
+        }
+      }
       // 团队消行数对所有队员都增加，显示成「团队行数」；
-      // 个人贡献通过触发奖励 +10/行 拉开。
+      // 个人贡献通过触发奖励 +50/行 拉开，带动队内竞争。
       for (const teammate of team.players) teammate.lines += rows.length;
       team.score += gained;
       this.lastClear = {
@@ -454,10 +470,6 @@ export class TetrisMatch {
         rows,
         at: this.tickCount,
       };
-      if (this.overtime) {
-        this.finishOvertime(team.id);
-        return;
-      }
     }
 
     this.spawnFor(team, player);
@@ -549,17 +561,10 @@ export class TetrisMatch {
     if (this.result) return;
     const [a, b] = this.teams;
     if (a.score === b.score) {
-      this.overtime = true;
-      this.overtimeLeftMs = OVERTIME_MS;
+      this.finishDraw();
       return;
     }
     this.result = { winner: a.score > b.score ? 0 : 1, reason: "time" };
-    this.finalize();
-  }
-
-  private finishOvertime(team: TeamId): void {
-    if (this.result) return;
-    this.result = { winner: team, reason: "overtime" };
     this.finalize();
   }
 

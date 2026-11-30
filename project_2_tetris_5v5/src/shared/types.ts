@@ -1,5 +1,5 @@
 /**
- * 5v5～10v10 俄罗斯方块 · 共享协议类型
+ * 羊羊方块总动员 · 共享协议类型
  *
  * 核心规则（详见 docs/设计文档.md）：
  * - 两队各 N 人（N = 5～10），每人一条 3 格宽的车道，车道之间空 1 格；
@@ -30,6 +30,16 @@ export type PlayerState = {
   slot: number;
   score: number;
   lines: number;
+  /** 触发消行的总行数（团队MVP）。 */
+  triggeredLines: number;
+  /** 落定的总格数（砖块大师）。 */
+  cellsPlaced: number;
+  /** 自己铺了格子、但由别人补最后一格消掉的行数（黄金搭档）。 */
+  assistLines: number;
+  /** 成功左右移动 + 旋转次数（操作大师）。 */
+  operations: number;
+  /** 是否已在房间/手柄页点了准备；所有人准备后主持人才可以开始。 */
+  ready: boolean;
   connected: boolean;
   /** 下一块，显示在大屏玩家条和手柄状态里。 */
   nextKey: PieceKey;
@@ -64,7 +74,7 @@ export type LastClear = {
   color: string;
   /** 本队每个成员这一行拿到的分（消 R 行时 = R × 100）。 */
   points: number;
-  /** 触发消除的玩家额外拿到的分（消 R 行时 = R × 10）。 */
+  /** 触发消除的玩家额外拿到的分（消 R 行时 = R × 50）。 */
   bonus: number;
   rows: number[];
   /** 服务端 tick，用于大屏判断飘字是否还该显示。 */
@@ -73,7 +83,7 @@ export type LastClear = {
 
 export type MatchResult = {
   winner: TeamId | null;
-  reason: "topout" | "time" | "overtime" | "draw";
+  reason: "topout" | "time" | "draw";
   /** reason = topout 时，是谁把队伍顶穿的。 */
   loserPlayerId?: string;
   mvp?: {
@@ -99,9 +109,8 @@ export type GameSnapshot = {
   boardHeight: number;
   minTeamSize: number;
   maxTeamSize: number;
-  /** 本局剩余时间（毫秒）；加时阶段是加时剩余时间。 */
+  /** 本局剩余时间（毫秒）。 */
   timeLeftMs: number;
-  overtime: boolean;
   teams: [TeamState, TeamState];
   message: string;
   detail: string;
@@ -114,6 +123,7 @@ export type GameSnapshot = {
 
 export type WsClientMessage =
   | { type: "join"; role: "display" | "player"; token?: string }
+  | { type: "ready"; name?: string }
   | { type: "input"; dir: Dir }
   | { type: "rotate" }
   | { type: "start" }
@@ -163,8 +173,8 @@ export const MAX_TEAM_SIZE = 10;
 export const TICK_RATE = 60;
 export const TICK_MS = 1000 / TICK_RATE;
 export const COUNTDOWN_SECONDS = 3;
-export const MATCH_TIME_MS = 150_000;
-export const OVERTIME_MS = 30_000;
+/** 单轮 5:00，到时间强制结算；同分直接平局，不加时。 */
+export const MATCH_TIME_MS = 300_000;
 /** 比赛阶段大屏广播频率；选手手柄只需要低频状态。 */
 export const DISPLAY_SNAPSHOT_EVERY_TICKS = 2;
 export const PLAYER_SNAPSHOT_EVERY_TICKS = 6;
@@ -172,16 +182,18 @@ export const PLAYER_SNAPSHOT_EVERY_TICKS = 6;
 /**
  * 计分（老板确认的规则）：
  * - 每消一行，本队所有成员 +100；
- * - 触发这一行消除的玩家再额外 +10；
- * - 一次消 R 行就按 R 次结算（例如消 2 行：全员 +200，触发者再 +20）；
+ * - 触发这一行消除的玩家再额外 +50；
+ * - 一次消 R 行就按 R 次结算（例如消 2 行：全员 +200，触发者再 +100）；
  * - 游戏结束后按个人得分倒排（同分并列）。
  */
 export const LINE_TEAM_POINTS = 100;
-export const LINE_TRIGGER_BONUS = 10;
+export const LINE_TRIGGER_BONUS = 50;
 
-/** N 人一队的棋盘宽度。 */
+/** N 人一队的棋盘宽度。少于 3 人时按 3 人宽度开局（11 列）。 */
+export const MIN_BOARD_TEAM_SIZE = 3;
 export function boardWidthFor(teamSize: number): number {
-  return teamSize * LANE_WIDTH + Math.max(0, teamSize - 1) * LANE_GAP;
+  const n = Math.max(MIN_BOARD_TEAM_SIZE, teamSize);
+  return n * LANE_WIDTH + Math.max(0, n - 1) * LANE_GAP;
 }
 
 /** 某条车道第一格的列号。 */

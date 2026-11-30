@@ -52,10 +52,11 @@ display.on("message", (raw) => {
     snap.phase === "lobby" &&
     snap.teams[0].players.length === TEAM_SIZE &&
     snap.teams[1].players.length === TEAM_SIZE &&
+    snap.canStart &&
     !started
   ) {
     started = true;
-    console.log(`✓ 大厅 ${TEAM_SIZE}v${TEAM_SIZE} 到齐，canStart=${snap.canStart}，发送开始`);
+    console.log(`✓ 大厅 ${TEAM_SIZE}v${TEAM_SIZE} 到齐且全部准备，canStart=true，发送开始`);
     send(display, { type: "start" });
     return;
   }
@@ -89,6 +90,11 @@ display.on("message", (raw) => {
   }
 });
 
+// 先清空上次遗留的座位，保证从 0 开始。
+await new Promise((resolve) => setTimeout(resolve, 200));
+send(display, { type: "clear-seats" });
+await new Promise((resolve) => setTimeout(resolve, 200));
+
 for (let i = 0; i < PLAYERS; i++) {
   const ws = await connect();
   const entry = { ws };
@@ -96,6 +102,9 @@ for (let i = 0; i < PLAYERS; i++) {
   send(ws, { type: "join", role: "player" });
   ws.on("message", (raw) => {
     const msg = JSON.parse(raw.toString());
+    if (msg.type === "welcome") {
+      send(ws, { type: "ready", name: `P${i + 1}` });
+    }
     if (msg.type === "error") {
       clearTimeout(timeout);
       console.error(`✗ 第 ${i + 1} 个手柄加入失败：${msg.message}`);
