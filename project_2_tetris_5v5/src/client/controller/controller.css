@@ -178,6 +178,42 @@ body {
   filter: brightness(1.22);
 }
 
+/* 加速下落：按住生效，松开/失焦自动释放 */
+.soft-drop {
+  flex: 0 0 auto;
+  height: 58px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #2e3448 0%, #1b1f2e 100%);
+  color: #e8ecff;
+  font-family: inherit;
+  font-size: 0;
+  font-weight: 800;
+  letter-spacing: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow: 0 6px 0 #0b0d16, inset 0 2px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* 文案用生成内容，页面里没有可被选中的文本节点 */
+.soft-drop::after {
+  content: "点按加速下落";
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: inherit;
+  pointer-events: none;
+}
+
+.soft-drop.active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #0b0d16, inset 0 2px 0 rgba(255, 255, 255, 0.1);
+  background: var(--me);
+  color: var(--me-ink);
+}
+
 /* ---------- 横屏：身份区收成一行，按键占满 ---------- */
 
 @media (orientation: landscape) and (max-height: 560px) {
@@ -321,8 +357,9 @@ body {
   font-weight: 700;
   text-align: center;
   outline: none;
-  user-select: text;
-  -webkit-user-select: text;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .setup-input:focus {

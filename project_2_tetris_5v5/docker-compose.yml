@@ -13,6 +13,7 @@ services:
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-yyy}"
       ENABLE_BOTS: "${ENABLE_BOTS:-false}"
       BOT_STRATEGY: "${BOT_STRATEGY:-structural}"
+      ENABLE_SOFT_DROP: "${ENABLE_SOFT_DROP:-false}"
       # 正式现场保持 5；本地一人试玩：
       #   PowerShell: $env:MIN_TEAM_SIZE="1"; docker compose up -d
       #   bash:       MIN_TEAM_SIZE=1 docker compose up -d

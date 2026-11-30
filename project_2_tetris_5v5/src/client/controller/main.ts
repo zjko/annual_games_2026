@@ -162,6 +162,9 @@ function renderIdentity(snap: GameSnapshot): void {
     return;
   }
 
+  const softDropEnabled = !!snap.softDropEnabled;
+  softDropBtn.hidden = !softDropEnabled;
+
   const team = snap.teams[me.team];
   const other = snap.teams[1 - me.team];
 
@@ -236,6 +239,17 @@ let leftKey = false;
 let rightKey = false;
 let lastDir: Dir = 0;
 let currentDir: Dir = 0;
+let softDropFlashTimer: ReturnType<typeof setTimeout> | null = null;
+
+function triggerSoftDrop(): void {
+  if (softDropBtn.hidden) return;
+  socket.send({ type: "soft-drop", active: true });
+  softDropBtn.classList.add("active");
+  if (softDropFlashTimer) clearTimeout(softDropFlashTimer);
+  softDropFlashTimer = setTimeout(() => {
+    softDropBtn.classList.remove("active");
+  }, 140);
+}
 
 function sync(): void {
   const left = leftTouch || leftKey;
@@ -294,6 +308,7 @@ window.addEventListener("pointerup", onPointerEnd);
 window.addEventListener("pointercancel", onPointerEnd);
 
 const rotateBtn = buttons.get("rotate")!;
+const softDropBtn = document.getElementById("soft-drop") as HTMLButtonElement;
 
 function rotate(): void {
   socket.send({ type: "rotate" });
@@ -305,6 +320,21 @@ rotateBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   rotate();
 });
+
+softDropBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  triggerSoftDrop();
+});
+softDropBtn.addEventListener(
+  "touchstart",
+  (e) => {
+    e.preventDefault();
+  },
+  { passive: false }
+);
+softDropBtn.addEventListener("selectstart", (e) => e.preventDefault());
+softDropBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("selectstart", (e) => e.preventDefault());
 
 function releaseAll(): void {
   touchPointers.clear();
@@ -358,6 +388,11 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) rotate();
+    return;
+  }
+  if (e.code === "ArrowDown" || e.code === "KeyS") {
+    e.preventDefault();
+    if (!e.repeat) triggerSoftDrop();
   }
 });
 

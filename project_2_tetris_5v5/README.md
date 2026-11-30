@@ -192,6 +192,7 @@ $env:MIN_TEAM_SIZE="5"; docker compose up -d
 | `ADMIN_PASSWORD` | 大屏登录 + 退回准备确认密码 | `yyy` |
 | `ENABLE_BOTS` | 是否允许测试/演示机器人 | `false` |
 | `BOT_STRATEGY` | 机器人策略实现 | `structural` |
+| `ENABLE_SOFT_DROP` | 是否显示手柄加速下落按钮 | `false` |
 | `MIN_TEAM_SIZE` | 每队最少人数；本地试玩可设 `1` | `5` |
 | `MAX_TEAM_SIZE` | 每队最多人数 | `10` |
 | `PUBLIC_URL` | 对外访问根 URL | 从请求推断 |

@@ -47,6 +47,7 @@ export class GameRoom {
   /** 羊年主题队名，每次房间创建/换一批时随机抽两个、随机分到 A/B。 */
   private teamNames: [string, string];
   private readonly botsEnabled: boolean;
+  private readonly softDropEnabled: boolean;
   private readonly minTeamSize: number;
   private readonly maxTeamSize: number;
 
@@ -71,6 +72,9 @@ export class GameRoom {
     this.teamNames = pickTeamNames();
     this.botsEnabled =
       process.env.ENABLE_BOTS === "true" || process.env.ENABLE_BOTS === "1";
+    this.softDropEnabled =
+      process.env.ENABLE_SOFT_DROP === "true" ||
+      process.env.ENABLE_SOFT_DROP === "1";
     this.minTeamSize = clamp(
       Number(process.env.MIN_TEAM_SIZE ?? DEFAULT_MIN_TEAM) || DEFAULT_MIN_TEAM,
       1,
@@ -221,6 +225,12 @@ export class GameRoom {
     if (this.phase !== "playing" || !this.match) return;
     if (dir !== -1 && dir !== 0 && dir !== 1) return;
     this.match.setDir(playerId, dir);
+  }
+
+  setSoftDrop(playerId: string, active: boolean): void {
+    if (!this.softDropEnabled) return;
+    if (this.phase !== "playing" || !this.match) return;
+    this.match.setSoftDrop(playerId, active);
   }
 
   rotate(playerId: string): void {
@@ -612,6 +622,7 @@ export class GameRoom {
     base.maxTeamSize = this.maxTeamSize;
     base.canStart = this.canStart();
     base.botsEnabled = this.botsEnabled;
+    base.softDropEnabled = this.softDropEnabled;
     base.botCount = [...this.players[0], ...this.players[1]].filter(
       (p) => p.isBot
     ).length;

@@ -217,6 +217,17 @@ export class TetrisMatch {
     input.repeatMs = MOVE_DELAY_MS;
   }
 
+  /** 加速下落只对真人生效：点一下只向下走一格；机器人没有输入，不受影响。 */
+  setSoftDrop(playerId: string, active: boolean): void {
+    if (!active) return;
+    const player = this.playerById.get(playerId);
+    const team = this.teamOf.get(playerId);
+    if (!player || !team || player.isBot) return;
+    const piece = team.pieces.get(playerId);
+    if (!piece) return;
+    if (this.tryMove(team, piece, 0, 1)) this.resetLock(piece);
+  }
+
   /** 旋转是点按事件；同一 tick 内多次点按只会转一次。 */
   rotate(playerId: string): void {
     if (this.playerById.has(playerId)) this.pendingRotations.add(playerId);

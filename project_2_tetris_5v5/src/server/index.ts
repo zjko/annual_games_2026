@@ -225,6 +225,11 @@ wss.on("connection", (ws, req) => {
       return;
     }
 
+    if (msg.type === "soft-drop" && role === "player" && playerId) {
+      room.setSoftDrop(playerId, msg.active);
+      return;
+    }
+
     if (msg.type === "rotate" && role === "player" && playerId) {
       room.rotate(playerId);
       return;

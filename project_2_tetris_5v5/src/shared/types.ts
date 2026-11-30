@@ -127,12 +127,15 @@ export type GameSnapshot = {
   botsEnabled?: boolean;
   /** 当前房间里的机器人数，大屏按钮显示用。 */
   botCount?: number;
+  /** 加速下落是否开启（ENABLE_SOFT_DROP），手柄据此显示按钮。 */
+  softDropEnabled?: boolean;
 };
 
 export type WsClientMessage =
   | { type: "join"; role: "display" | "player"; token?: string; adminToken?: string }
   | { type: "ready"; name?: string }
   | { type: "input"; dir: Dir }
+  | { type: "soft-drop"; active: boolean }
   | { type: "rotate" }
   | { type: "start" }
   | { type: "reset"; password?: string }
