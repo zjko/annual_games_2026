@@ -1,0 +1,262 @@
+/*
+ * 手柄页只用系统字体、不依赖任何外链资源：
+ * 现场手机走 4G 扫码，首屏必须秒开。
+ */
+:root {
+  /* 由 main.ts 在拿到座位后改写 */
+  /* 队伍没有颜色：--team 只是中性 pill；页面主色是玩家自己的 --me */
+  --team: #566078;
+  --me: #8a8aa8;
+  --me-ink: #14141f;
+
+  --bg: #080b14;
+  --text: #f4f6ff;
+  --muted: #8d96b2;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC",
+    "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  background:
+    radial-gradient(120% 62% at 50% 0%, color-mix(in srgb, var(--me) 30%, var(--bg)) 0%, var(--bg) 70%),
+    radial-gradient(100% 60% at 50% 100%, color-mix(in srgb, var(--team) 10%, var(--bg)) 0%, var(--bg) 76%);
+  transition: background 0.25s;
+}
+
+/* ---------- 身份区：队伍 + 颜色 ---------- */
+
+.who {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.who-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.team-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--team);
+  color: #0a0d18;
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28);
+}
+
+.who-label {
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+}
+
+.who-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--me);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+}
+
+.who-name {
+  font-size: clamp(2rem, 10vw, 3rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: var(--me);
+}
+
+.who-status {
+  max-width: 92vw;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+/* ---------- 按键区：只有 左 / 右 / 旋转 ---------- */
+
+.pad {
+  flex: 0 0 auto;
+  height: clamp(220px, 46dvh, 380px);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.pad-btn {
+  --depth: 10px;
+  --edge: #12141c;
+  appearance: none;
+  border: none;
+  border-radius: 26px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: #fff;
+  touch-action: none;
+  box-shadow: 0 var(--depth) 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.05s, box-shadow 0.05s, filter 0.05s;
+}
+
+.pad-btn svg {
+  width: 62%;
+  max-width: 120px;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.pad-btn.move {
+  background: linear-gradient(180deg, #4b5368 0%, #2c3142 100%);
+}
+
+.pad-btn.rotate {
+  --edge: color-mix(in srgb, var(--me) 55%, #000);
+  background: var(--me);
+  color: var(--me-ink);
+}
+
+.pad-btn.rotate svg {
+  width: 58%;
+}
+
+.pad-btn.active {
+  transform: translateY(calc(var(--depth) - 3px));
+  box-shadow: 0 3px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.16);
+  filter: brightness(1.22);
+}
+
+/* ---------- 横屏：身份区收成一行，按键占满 ---------- */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  body {
+    gap: 10px;
+  }
+
+  .who {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .who-top {
+    flex-direction: row;
+  }
+
+  .who-main {
+    gap: 8px;
+  }
+
+  .who-name {
+    font-size: 1.5rem;
+  }
+
+  .who-status {
+    margin-left: auto;
+    max-width: 46vw;
+    font-size: 0.85rem;
+  }
+
+  .pad {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr 1fr 1.15fr;
+  }
+}
+
+/* ---------- 加入失败提示 ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(6, 8, 16, 0.94);
+}
+
+.overlay-text {
+  margin: 0;
+  max-width: 86vw;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.overlay-btn {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 36px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #14141f;
+  background: #ffe66d;
+  box-shadow: 0 6px 0 #c9a227;
+}
+
+.overlay-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #c9a227;
+}

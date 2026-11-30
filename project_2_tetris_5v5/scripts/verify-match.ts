@@ -1,0 +1,258 @@
+import { TetrisMatch, applyLineClearScore } from "../src/server/game/match.js";
+import {
+  clearRows,
+  collidesGrid,
+  collidesOccupied,
+  createGrid,
+  fullRows,
+  idx,
+} from "../src/server/game/board.js";
+import {
+  PIECE_KEYS,
+  pieceCells,
+  SHAPES,
+  shuffleBag,
+  spawnX,
+} from "../src/shared/tetromino.js";
+import { rankPlayers } from "../src/shared/ranking.js";
+import {
+  boardWidthFor,
+  LANE_WIDTH,
+  ROSTER,
+  type PieceKey,
+  type PlayerState,
+  type TeamId,
+  type TeamState,
+} from "../src/shared/types.js";
+
+let passed = 0;
+let failed = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  if (ok) {
+    passed += 1;
+    console.log(`  ✓ ${name}${detail ? `（${detail}）` : ""}`);
+  } else {
+    failed += 1;
+    console.log(`  ✗ ${name}${detail ? `（${detail}）` : ""}`);
+  }
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeTeam(size: number, team: TeamId): PlayerState[] {
+  return Array.from({ length: size }, (_, slot) => {
+    const roster = ROSTER[slot % ROSTER.length];
+    return {
+      id: `${team}-${slot}`,
+      name: roster.name,
+      color: roster.color,
+      colorIndex: slot % ROSTER.length,
+      team,
+      slot,
+      score: 0,
+      lines: 0,
+      connected: true,
+      nextKey: "O" as PieceKey,
+    };
+  });
+}
+
+console.log("【方块】");
+check("6 种简易方块，去掉 I", PIECE_KEYS.length === 6 && !(PIECE_KEYS as string[]).includes("I"));
+let shapeOk = true;
+for (const key of PIECE_KEYS) {
+  for (const state of SHAPES[key]) {
+    if (state.cells.length !== 4 || state.w > 3 || state.h > 3) shapeOk = false;
+  }
+}
+check("每个旋转态 4 格且不超过 3×3", shapeOk);
+let bagOk = true;
+for (let i = 0; i < 120; i++) {
+  const bag = shuffleBag(mulberry32(i + 1));
+  if (bag.length !== 6 || new Set(bag).size !== 6) bagOk = false;
+}
+check("6-bag 每轮 6 种各一个", bagOk);
+
+console.log("\n【棋盘】");
+check(
+  "宽度 = N×3 + (N−1)",
+  [5, 6, 7, 8, 9, 10].map(boardWidthFor).join(",") === "19,23,27,31,35,39",
+  `5v5=19，10v10=39`
+);
+const W = 19;
+const H = 20;
+let g = createGrid(W, H);
+for (let x = 0; x < W; x++) g[idx(W, x, 19)] = 1;
+check("任意一整行（含隔离带）填满才消", fullRows(g, W, H).join(",") === "19");
+g[idx(W, 0, 18)] = 2;
+g = clearRows(g, W, H, [19]);
+check("消行后上方整体下落", g[idx(W, 0, 19)] === 2 && g[idx(W, 0, 18)] === 0);
+
+g = createGrid(W, H);
+for (let x = 0; x < W; x++) g[idx(W, x, 10)] = 1;
+g[idx(W, 2, 9)] = 3;
+g = clearRows(g, W, H, [10]);
+check("不是只消最底行，中间行也会消", g[idx(W, 2, 10)] === 3 && g[idx(W, 2, 9)] === 0);
+const scoreTeam = makeTeam(2, 0);
+const scoreTrigger = scoreTeam[0];
+const scoreGained = applyLineClearScore(scoreTeam, scoreTrigger, 2);
+check(
+  "消 2 行：全员 +200，触发者再 +20",
+  scoreTeam[0].score === 220 && scoreTeam[1].score === 200 && scoreGained === 420,
+  `触发者 ${scoreTeam[0].score}，队友 ${scoreTeam[1].score}，团队 +${scoreGained}`
+);
+
+const teamState = (id: TeamId, players: PlayerState[]): TeamState => ({
+  id,
+  name: id === 0 ? "A队" : "B队",
+  color: "#8D96B2",
+  score: 0,
+  size: players.length,
+  players,
+});
+const rankA = makeTeam(2, 0);
+const rankB = makeTeam(2, 1);
+rankA[0] = { ...rankA[0], score: 200 };
+rankA[1] = { ...rankA[1], score: 200 };
+rankB[0] = { ...rankB[0], score: 210 };
+rankB[1] = { ...rankB[1], score: 200 };
+const ranked = rankPlayers([teamState(0, rankA), teamState(1, rankB)]);
+check(
+  "游戏结束后按个人得分倒排、同分并列",
+  ranked[0].score === 210 &&
+    ranked[0].rank === 1 &&
+    ranked[1].rank === 2 &&
+    ranked[2].rank === 2 &&
+    ranked[3].rank === 2,
+  ranked.map((p) => `${p.name}:${p.score}(#${p.rank})`).join(" ")
+);
+
+console.log("\n【碰撞】");
+g = createGrid(W, H);
+g[idx(W, 5, 19)] = 1;
+check(
+  "静态棋盘碰撞",
+  collidesGrid(g, W, H, [{ x: 5, y: 19 }]) &&
+    !collidesGrid(g, W, H, [{ x: 5, y: 18 }])
+);
+const occupied = new Set<number>([idx(W, 4, 3)]);
+check(
+  "别人正在下的方块也会挡路",
+  collidesOccupied(g, W, H, [{ x: 4, y: 3 }], occupied) &&
+    !collidesOccupied(g, W, H, [{ x: 3, y: 3 }], occupied)
+);
+check(
+  "车道宽度 3、隔离带 1",
+  LANE_WIDTH === 3 && boardWidthFor(5) - 5 * LANE_WIDTH === 4,
+  "5 人 4 条隔离带"
+);
+
+console.log("\n【一局流程】");
+const m1 = new TetrisMatch(makeTeam(1, 0), makeTeam(1, 1), { rng: mulberry32(3) });
+m1.begin();
+const team0 = (m1 as any).teams[0] as any;
+const player0 = (m1 as any).playerById.get("0-0") as PlayerState;
+team0.pieces.delete(player0.id);
+const key = player0.nextKey;
+const sx = spawnX(key, 0);
+for (const c of pieceCells(key, 0, sx, 0)) {
+  team0.grid[c.y * m1.width + c.x] = 1;
+}
+(m1 as any).spawnFor(team0, player0);
+check(
+  "任意一个人出生格被占满，队伍立即输",
+  m1.matchResult?.reason === "topout" && m1.matchResult?.winner === 1,
+  `winner=${m1.matchResult?.winner}`
+);
+
+const m2 = new TetrisMatch(makeTeam(1, 0), makeTeam(1, 1), { rng: mulberry32(4) });
+m2.begin();
+(m2 as any).teams[0].score = 120;
+(m2 as any).timeLeftMs = 1;
+m2.tick(16);
+check(
+  "2:30 时间到，比分高者胜",
+  m2.matchResult?.winner === 0 && m2.matchResult?.reason === "time",
+  `120 : 0`
+);
+
+const m3 = new TetrisMatch(makeTeam(1, 0), makeTeam(1, 1), { rng: mulberry32(5) });
+m3.begin();
+(m3 as any).timeLeftMs = 1;
+m3.tick(16);
+check(
+  "同分进 30 秒加时",
+  m3.snapshot().overtime && m3.matchResult === null,
+  `加时剩余 ${m3.snapshot().timeLeftMs}ms`
+);
+
+console.log("\n【5v5 / 10v10】");
+const m5 = new TetrisMatch(makeTeam(5, 0), makeTeam(5, 1), { rng: mulberry32(6) });
+m5.begin();
+check(
+  "5v5：两队各 5 块同时在场，棋盘 19 宽",
+  (m5 as any).teams[0].pieces.size === 5 &&
+    (m5 as any).teams[1].pieces.size === 5 &&
+    m5.snapshot().boardWidth === 19
+);
+check(
+  "两队颜色名单相同（A队小红 / B队小红）",
+  m5.snapshot().teams[0].players[0].name === "小红" &&
+    m5.snapshot().teams[1].players[0].name === "小红"
+);
+
+const p1 = m5.snapshot().teams[0].players[1];
+const piece1 = (m5 as any).teams[0].pieces.get(p1.id);
+const beforeX = piece1.x;
+m5.setDir(p1.id, -1);
+const afterX = piece1.x;
+m5.setDir(p1.id, 0);
+check("左移可以让方块进入隔离带方向", afterX === beforeX - 1, `${beforeX} → ${afterX}`);
+
+const p2 = m5.snapshot().teams[0].players[2];
+const piece2 = (m5 as any).teams[0].pieces.get(p2.id);
+const beforeRot = piece2.rotation;
+m5.rotate(p2.id);
+m5.tick(16);
+check("旋转一次会改变旋转态", piece2.rotation !== beforeRot);
+
+for (let i = 0; i < 120; i++) m5.tick(16.667);
+check("5v5 跑 2 秒无异常", !m5.matchResult || m5.matchResult.reason === "topout");
+
+const m10 = new TetrisMatch(makeTeam(10, 0), makeTeam(10, 1), { rng: mulberry32(7) });
+m10.begin();
+check(
+  "10v10：两队各 10 块同时在场，棋盘 39 宽",
+  (m10 as any).teams[0].pieces.size === 10 &&
+    (m10 as any).teams[1].pieces.size === 10 &&
+    m10.snapshot().boardWidth === 39
+);
+for (let i = 0; i < 120; i++) m10.tick(16.667);
+check("10v10 跑 2 秒无异常", !m10.matchResult || m10.matchResult.reason === "topout");
+
+console.log("\n【快照】");
+const full = m5.snapshot();
+const light = m5.lightSnapshot();
+check(
+  "大屏快照带棋盘和下落方块",
+  Array.isArray(full.teams[0].board) &&
+    full.teams[0].board!.length === 19 * 20 &&
+    (full.teams[0].active?.length ?? 0) > 0
+);
+check(
+  "手柄快照不带棋盘（省 4G 流量）",
+  light.teams[0].board === undefined && light.teams[0].active === undefined
+);
+
+console.log(`\n共 ${passed + failed} 项，${failed} 项失败`);
+process.exit(failed > 0 ? 1 : 0);

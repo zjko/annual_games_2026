@@ -45,7 +45,7 @@
 ## 本地开发
 
 ```bash
-cd project
+cd project_1_pico_park
 npm install
 npm run dev
 ```
@@ -63,7 +63,7 @@ npm start
 ## Docker 部署
 
 ```bash
-cd project
+cd project_1_pico_park
 docker compose up --build
 ```
 
@@ -89,7 +89,7 @@ node -v && npm -v
 装好后**不依赖 Docker** 也可运行：
 
 ```bash
-cd project
+cd project_1_pico_park
 npm install
 npm run build
 npm start
@@ -103,7 +103,7 @@ npm start
 **方式 A：构建时用国内镜像（推荐）**
 
 ```bash
-cd project
+cd project_1_pico_park
 cp env.example .env
 # 默认 env.example 已写好国内 Node 镜像地址
 docker compose up --build

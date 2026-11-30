@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0a0d18" />
+    <title>5v5 俄罗斯方块 · 手柄</title>
+    <!-- 固定资源基准：从 /controller 或 /controller/ 打开都能加载 CSS/JS -->
+    <base href="/controller/" />
+    <link rel="stylesheet" href="./controller.css" />
+  </head>
+  <body>
+    <header class="who">
+      <div class="who-top">
+        <span id="team-pill" class="team-pill">连接中</span>
+        <span class="who-label">你的颜色</span>
+      </div>
+      <div class="who-main">
+        <span id="color-dot" class="color-dot"></span>
+        <span id="who-name" class="who-name">—</span>
+      </div>
+      <div id="who-status" class="who-status">请稍候</div>
+    </header>
+
+    <main id="pad" class="pad">
+      <button type="button" class="pad-btn move" data-action="left" aria-label="左移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 L7 12 L16 20 Z" /></svg>
+      </button>
+      <button type="button" class="pad-btn move" data-action="right" aria-label="右移">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 L17 12 L8 20 Z" /></svg>
+      </button>
+      <button type="button" class="pad-btn rotate" data-action="rotate" aria-label="旋转">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 5a7 7 0 1 1-6.3 3.9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+          <path d="M12 1.5 L12 8.5 L6.5 5 Z" />
+        </svg>
+      </button>
+    </main>
+
+    <div id="overlay" class="overlay" hidden>
+      <p id="overlay-text" class="overlay-text"></p>
+      <button type="button" id="btn-retry" class="overlay-btn">重新加入</button>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
