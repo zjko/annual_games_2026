@@ -30,6 +30,8 @@ export type PlayerState = {
   slot: number;
   score: number;
   lines: number;
+  /** 最近一次上报的 WebSocket 往返延迟（毫秒）。 */
+  latencyMs?: number;
   /** 触发消行的总行数（团队MVP）。 */
   triggeredLines: number;
   /** 落定的总格数（砖块大师）。 */
@@ -136,6 +138,8 @@ export type WsClientMessage =
   | { type: "ready"; name?: string }
   | { type: "input"; dir: Dir }
   | { type: "soft-drop"; active: boolean }
+  | { type: "ping"; t?: number }
+  | { type: "latency"; ms: number }
   | { type: "rotate" }
   | { type: "start" }
   | { type: "reset"; password?: string }
@@ -143,15 +147,14 @@ export type WsClientMessage =
   | { type: "move"; playerId: string; team: TeamId; slot: number }
   | { type: "close-seat"; team: TeamId; slot: number; closed: boolean }
   | { type: "add-bot" }
-  | { type: "clear-seats" }
-  | { type: "ping" };
+  | { type: "clear-seats" };
 
 export type WsServerMessage =
   | { type: "welcome"; playerId?: string; token?: string; joinUrl: string }
   | { type: "snapshot"; snapshot: GameSnapshot }
   | { type: "error"; message: string }
   | { type: "kicked"; message: string }
-  | { type: "pong" };
+  | { type: "pong"; t?: number };
 
 /**
  * 颜色名单：A/B 两队共用同一套。

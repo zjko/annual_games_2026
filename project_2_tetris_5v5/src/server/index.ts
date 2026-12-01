@@ -168,7 +168,12 @@ wss.on("connection", (ws, req) => {
     }
 
     if (msg.type === "ping") {
-      send({ type: "pong" });
+      send({ type: "pong", t: msg.t });
+      return;
+    }
+
+    if (msg.type === "latency" && role === "player" && playerId) {
+      room.setLatency(playerId, msg.ms);
       return;
     }
 

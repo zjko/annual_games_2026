@@ -233,6 +233,17 @@ export class GameRoom {
     this.match.setSoftDrop(playerId, active);
   }
 
+  /** 手柄上报的 WS 往返延迟，仅真人；大屏玩家条实时显示。 */
+  setLatency(playerId: string, ms: number): void {
+    if (!Number.isFinite(ms)) return;
+    const clamped = Math.max(0, Math.min(9999, Math.round(ms)));
+    const player = [...this.players[0], ...this.players[1]].find(
+      (item) => item.id === playerId
+    );
+    if (!player || player.isBot) return;
+    player.latencyMs = clamped;
+  }
+
   rotate(playerId: string): void {
     if (this.phase !== "playing" || !this.match) return;
     this.match.rotate(playerId);

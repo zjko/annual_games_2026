@@ -19,6 +19,7 @@ const setupDot = document.getElementById("setup-dot")!;
 const setupCurrentName = document.getElementById("setup-current-name")!;
 const setupName = document.getElementById("setup-name") as HTMLInputElement;
 const setupReady = document.getElementById("setup-ready") as HTMLButtonElement;
+const latencyEl = document.getElementById("latency")!;
 let setupPlayerId: string | null = null;
 const buttons = new Map<string, HTMLElement>();
 for (const el of pad.querySelectorAll<HTMLElement>("[data-action]")) {
@@ -78,15 +79,32 @@ function join(): void {
   socket.send({ type: "join", role: "player", token: token || undefined });
 }
 
-socket.onOpen(join);
+function updateLatency(ms: number): void {
+  const value = Math.max(0, Math.round(ms));
+  latencyEl.textContent = `${value} ms`;
+  latencyEl.className = `latency ${value < 80 ? "good" : value < 160 ? "mid" : "bad"}`;
+}
+
+socket.onOpen(() => {
+  join();
+  socket.send({ type: "ping", t: Date.now() });
+});
 
 socket.onClose(() => {
   myId = null;
   releaseAll();
+  latencyEl.textContent = "-- ms";
+  latencyEl.className = "latency";
   whoStatus.textContent = "连接断开，正在重连…";
 });
 
 socket.onMessage((msg) => {
+  if (msg.type === "pong" && typeof msg.t === "number") {
+    const ms = Date.now() - msg.t;
+    updateLatency(ms);
+    socket.send({ type: "latency", ms });
+    return;
+  }
   if (msg.type === "error") {
     overlayText.textContent = msg.message;
     overlay.hidden = false;
@@ -131,6 +149,10 @@ socket.onMessage((msg) => {
     renderIdentity(msg.snapshot);
   }
 });
+
+setInterval(() => {
+  socket.send({ type: "ping", t: Date.now() });
+}, 2000);
 
 btnRetry.addEventListener("click", join);
 
@@ -240,9 +262,15 @@ let rightKey = false;
 let lastDir: Dir = 0;
 let currentDir: Dir = 0;
 let softDropFlashTimer: ReturnType<typeof setTimeout> | null = null;
+let lastSoftDropAt = 0;
+let lastRotateAt = 0;
+const ACTION_COOLDOWN_MS = 80;
 
 function triggerSoftDrop(): void {
   if (softDropBtn.hidden) return;
+  const now = Date.now();
+  if (now - lastSoftDropAt < ACTION_COOLDOWN_MS) return;
+  lastSoftDropAt = now;
   socket.send({ type: "soft-drop", active: true });
   softDropBtn.classList.add("active");
   if (softDropFlashTimer) clearTimeout(softDropFlashTimer);
@@ -311,6 +339,9 @@ const rotateBtn = buttons.get("rotate")!;
 const softDropBtn = document.getElementById("soft-drop") as HTMLButtonElement;
 
 function rotate(): void {
+  const now = Date.now();
+  if (now - lastRotateAt < ACTION_COOLDOWN_MS) return;
+  lastRotateAt = now;
   socket.send({ type: "rotate" });
   rotateBtn.classList.add("active");
   window.setTimeout(() => rotateBtn.classList.remove("active"), 90);

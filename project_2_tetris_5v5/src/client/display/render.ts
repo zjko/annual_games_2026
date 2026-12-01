@@ -484,6 +484,30 @@ function drawPlayerStrip(
     const scoreLine = `${player.score.toLocaleString("en-US")} 分 · ${player.lines} 行`;
     ctx.fillText(scoreLine, cx + 30, cy + (chipH >= 80 ? 52 : 38));
 
+    // 玩家区域右上角：实时延迟
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.font = `700 ${chipH >= 80 ? 11 : 9}px ${FONT}`;
+    const latency = player.latencyMs;
+    ctx.fillStyle = player.isBot
+      ? "rgba(167,139,250,0.95)"
+      : latency === undefined
+        ? COLORS.muted
+        : latency < 80
+          ? "#4cd97b"
+          : latency < 160
+            ? "#ffd23f"
+            : "#ff5c7a";
+    ctx.fillText(
+      player.isBot
+        ? "AI"
+        : latency === undefined
+          ? "— ms"
+          : `${latency} ms`,
+      cx + chipW - 10,
+      cy + 8
+    );
+
     if (!player.connected) {
       ctx.textAlign = "right";
       ctx.fillStyle = COLORS.red;

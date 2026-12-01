@@ -52,6 +52,40 @@ body {
   transition: background 0.25s;
 }
 
+/* ---------- 右上角实时延迟 ---------- */
+
+.latency {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 20;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 11, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--muted);
+  font-family: var(--number, ui-monospace, monospace);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.latency.good {
+  color: #4cd97b;
+  border-color: rgba(76, 217, 123, 0.35);
+}
+
+.latency.mid {
+  color: #ffd23f;
+  border-color: rgba(255, 210, 63, 0.35);
+}
+
+.latency.bad {
+  color: #ff5c7a;
+  border-color: rgba(255, 92, 122, 0.35);
+}
+
 /* ---------- 身份区：队伍 + 颜色 ---------- */
 
 .who {
